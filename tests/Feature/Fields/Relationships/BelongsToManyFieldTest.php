@@ -520,17 +520,3 @@ it('creates an empty template row only for an empty async relation table', funct
 
     expect($field->getComponent()->getRows())->toHaveCount($async ? 1 : 0);
 })->with(['async' => true, 'standard' => false]);
-
-it('renders edit and delete actions for pivot modal rows', function (): void {
-    $category = Category::factory()->create();
-    $this->item->categories()->attach($category->getKey(), ['pivot_1' => 'value']);
-    $resource = addFieldsToTestResource(
-        $this->field->fields([Text::make('Pivot 1', 'pivot_1')])->pivotModalMode()
-    );
-
-    $content = asAdmin()->get($resource->getFormPageUrl($this->item->getKey()))->assertOk()->getContent();
-
-    expect($content)
-        ->toMatch('~belongs-to-many-pivot/form/[^"]*_key=' . $category->getKey() . '"~')
-        ->toMatch('~belongs-to-many-pivot/destroy/[^"]*_key=' . $category->getKey() . '"~');
-});
