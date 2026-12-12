@@ -24,6 +24,10 @@
 
 /* Buttons */
 
+.btn-loading {
+  opacity: 0.5;
+}
+
 .btn {
   vertical-align: top;
   display: inline-flex;
