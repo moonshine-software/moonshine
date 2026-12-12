@@ -411,8 +411,6 @@ class BelongsToMany extends ModelRelationField implements
             $removeAfterClone = true;
         }
 
-        $titleColumn = $this->getResourceColumn();
-
         $checkedColumn = $this->getNameAttribute('${index0}');
 
         $identityField = Checkbox::make('#', $this->getRelatedKeyName())
@@ -425,17 +423,9 @@ class BelongsToMany extends ModelRelationField implements
             ->formName($this->getFormName())
             ->iterableAttributes();
 
-        $escapeTitles = $this->isEscapeOptionLabels();
-
         $fields = $this->getPreparedFields()
             ->prepend(
-                Preview::make($this->getResourceColumnLabel(), $titleColumn, $this->getFormattedValueCallback())
-                    // Preview outputs its value as is, so related titles are prepared here.
-                    ->changePreview(static fn (mixed $value, Preview $ctx): string => DisplayHtml::make(
-                        $ctx->toFormattedValue(),
-                        $escapeTitles,
-                    )->toHtml())
-                    ->withoutWrapper()
+                $this->getPivotTitleField()
                     ->formName($this->getFormName())
                     ->class('js-pivot-title'),
             )
@@ -462,6 +452,18 @@ class BelongsToMany extends ModelRelationField implements
                 fn (TableBuilderContract $tableBuilder) => value($this->modifyTable, $tableBuilder, false),
             )
             ->withNotFound();
+    }
+
+    protected function getPivotTitleField(): Preview
+    {
+        $escape = $this->isEscapeOptionLabels();
+
+        return Preview::make($this->getResourceColumnLabel(), $this->getResourceColumn(), $this->getFormattedValueCallback())
+            ->changePreview(static fn (mixed $value, Preview $ctx): string => DisplayHtml::make(
+                $ctx->toFormattedValue(),
+                $escape,
+            )->toHtml())
+            ->withoutWrapper();
     }
 
     protected function getColumnOrFormattedValue(Model $item, string|int $default): string|int

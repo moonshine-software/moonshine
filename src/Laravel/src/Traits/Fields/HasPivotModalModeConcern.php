@@ -7,11 +7,9 @@ namespace MoonShine\Laravel\Traits\Fields;
 use Closure;
 use MoonShine\Contracts\UI\ActionButtonContract;
 use MoonShine\Contracts\UI\ComponentContract;
-use MoonShine\Contracts\UI\TableBuilderContract;
 use MoonShine\Laravel\Buttons\BelongsToManyPivotButton;
 use MoonShine\UI\Components\CardsBuilder;
 use MoonShine\UI\Components\Table\TableBuilder;
-use MoonShine\UI\Fields\Preview;
 
 trait HasPivotModalModeConcern
 {
@@ -81,11 +79,7 @@ trait HasPivotModalModeConcern
     {
         $values = $this->getCollectionValue();
 
-        $fields = $this->getPreparedFields()
-            ->prepend(
-                Preview::make($this->getResourceColumnLabel(), $this->getResourceColumn(), $this->getFormattedValueCallback())
-                    ->withoutWrapper()
-            );
+        $fields = $this->getPreparedFields()->prepend($this->getPivotTitleField());
 
         /** @var int|string|null $parentId */
         $parentId = $this->getRelatedModel()?->getKey();
@@ -116,14 +110,14 @@ trait HasPivotModalModeConcern
             $component = CardsBuilder::make(items: $values);
         } else {
             $component = TableBuilder::make(items: $values)->withNotFound();
+
+            if (! $this->isDeduplicate()) {
+                $component->withoutKey();
+            }
         }
 
         return $component
             ->async($asyncUrl)
-            ->when(
-                ! $this->isDeduplicate(),
-                static fn (TableBuilderContract $table): TableBuilderContract => $table->withoutKey(),
-            )
             ->name($this->getTableComponentName())
             ->customAttributes($this->getAttributes()->jsonSerialize())
             ->fields($fields)
