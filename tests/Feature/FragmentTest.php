@@ -81,5 +81,10 @@ it('includes the loader in asynchronous fragment markup only when enabled', func
     ])->name('test-fragment')->withLoader()->render()->fragment('test-fragment');
 
     expect($unconfigured)->not->toContain('data-fragment-content', 'fragment_loading:');
-    expect($configured)->toContain('data-fragment-content', 'fragment_loading:test-fragment', 'Fragment content');
+    expect($configured)->toContain(
+        'data-fragment-content',
+        'data-fragment-loading-event="fragment_loading:test-fragment"',
+        '@fragment_loading:test-fragment.window',
+        'Fragment content',
+    );
 });

@@ -5,36 +5,48 @@ import {getQueryString} from '../Support/Forms.js'
 import {mergeURLString} from '../Support/URLs.js'
 import {fragmentUpdateWaitUntil} from '../Support/DispatchEvents.js'
 
+// Share the reactive counts across Alpine instances when outerHTML replaces a fragment.
+const pendingRequests = new Map()
+
 export default (asyncUpdateRoute = '') => ({
   asyncUpdateRoute: asyncUpdateRoute,
   withParams: '',
   withQueryParams: false,
   loading: false,
   fragmentRequest: null,
-  pendingRequests: 0,
+  loadingEvent: null,
+  pendingRequests,
 
   get busy() {
-    return this.fragmentRequest !== null || this.pendingRequests > 0
+    return this.fragmentRequest !== null || this.pendingRequests.has(this.loadingEvent)
   },
 
   init() {
     this.loading = false
+    this.loadingEvent = this.$el?.dataset?.fragmentLoadingEvent
     this.withParams = this.$el?.dataset?.asyncWithParams
     this.withQueryParams = this.$el?.dataset?.asyncWithQueryParams ?? false
   },
   async fragmentLoading(until) {
-    if (typeof until?.then !== 'function') {
+    const event = this.loadingEvent
+    if (!event || typeof until?.then !== 'function') {
       return
     }
 
-    this.pendingRequests++
+    const requests = this.pendingRequests
+    requests.set(event, (requests.get(event) ?? 0) + 1)
 
     try {
       await until
     } catch {
       // The request's error handler reports the failure.
     } finally {
-      this.pendingRequests--
+      const remaining = requests.get(event) - 1
+      if (remaining) {
+        requests.set(event, remaining)
+      } else {
+        requests.delete(event)
+      }
     }
   },
   fragmentUpdate(events = '', callback = {}) {
@@ -50,6 +62,8 @@ export default (asyncUpdateRoute = '') => ({
         .finally(() => {
           this.fragmentRequest = null
         })
+
+      this.fragmentLoading(this.fragmentRequest)
     }
 
     detail?.[fragmentUpdateWaitUntil]?.(this.fragmentRequest)

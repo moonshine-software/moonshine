@@ -162,6 +162,7 @@ class Fragment extends AbstractWithComponents implements HasAsyncContract
         if ($this->withLoader) {
             $this->class('relative isolate')->customAttributes([
                 'x-bind:aria-busy' => 'String(busy)',
+                'data-fragment-loading-event' => AlpineJs::event(JsEvent::FRAGMENT_LOADING, $this->getName()),
                 AlpineJs::eventBlade(JsEvent::FRAGMENT_LOADING, $this->getName()) => 'fragmentLoading($event.detail?.until)',
             ]);
         }

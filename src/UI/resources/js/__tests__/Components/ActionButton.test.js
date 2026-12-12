@@ -39,6 +39,29 @@ function makeButton() {
   return component
 }
 
+test('loading preserves the live button content and inline styles', () => {
+  const button = makeButton()
+  const el = button.$el
+  const [, setLoading] = button.$watch.mock.calls.find(([key]) => key === 'loading')
+  const label = document.createElement('span')
+  label.textContent = 'Save'
+  el.replaceChildren(label)
+  el.style.color = 'red'
+  el.style.opacity = '0.8'
+
+  setLoading(true)
+  expect(el.querySelector('.spinner')).not.toBeNull()
+  expect(el.lastElementChild).toBe(label)
+  label.textContent = 'Saved'
+  setLoading(false)
+
+  expect(el.querySelector('.spinner')).toBeNull()
+  expect(el.firstElementChild).toBe(label)
+  expect(el.textContent).toBe('Saved')
+  expect(el.style.color).toBe('red')
+  expect(el.style.opacity).toBe('0.8')
+})
+
 test('a double click on an async modal button sends one request and toggles the modal once', async () => {
   mockAxios.onGet('http://localhost/resource/item/1/edit').reply(200, '<form>Item 1</form>')
   const button = makeButton()

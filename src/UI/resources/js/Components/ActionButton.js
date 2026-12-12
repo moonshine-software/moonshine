@@ -13,11 +13,9 @@ export default () => ({
   withFormData: false,
   loading: false,
   inFlight: false,
-  btnText: '',
 
   init() {
     this.url = this.$el.href
-    this.btnText = this.$el.innerHTML
     this.method = this.$el?.dataset?.asyncMethod
 
     this.withParams = this.$el?.dataset?.asyncWithParams
@@ -26,7 +24,6 @@ export default () => ({
 
     this.loading = false
     const el = this.$el
-    const btnText = this.btnText
     const ariaDisabled = el.getAttribute('aria-disabled')
 
     this.$watch('inFlight', function (value) {
@@ -37,11 +34,18 @@ export default () => ({
       }
     })
 
+    let spinner
     this.$watch('loading', function (value) {
-      el.setAttribute('style', 'opacity:' + (value ? '.5' : '1'))
-      el.innerHTML = value
-        ? '<div class="spinner spinner--primary spinner-sm"></div>' + btnText
-        : btnText
+      el.classList.toggle('btn-loading', value)
+
+      if (value) {
+        spinner = document.createElement('span')
+        spinner.className = 'spinner spinner--primary spinner-sm'
+        spinner.setAttribute('aria-hidden', 'true')
+        el.prepend(spinner)
+      } else {
+        spinner?.remove()
+      }
     })
 
     if (this.$el.dataset.hotKeys) {
