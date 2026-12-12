@@ -189,7 +189,10 @@ it('does not attach the same category twice unless deduplication is disabled', f
     $this->item->categories()->attach($this->category, ['pivot_1' => 'original']);
 
     asAdmin()->post(pivotRoute($this->resource, $this->item, $this->category, 'store'), ['pivot_1' => 'new'])
-        ->assertStatus($deduplicate ? 409 : 200);
+        ->assertStatus($deduplicate ? 409 : 200)
+        ->assertJsonPath('message', $deduplicate
+            ? __('validation.unique', ['attribute' => 'Category'])
+            : __('moonshine::ui.saved'));
 
     expect($this->item->categories()->newPivotQuery()->orderBy('id')->pluck('pivot_1')->all())
         ->toBe($deduplicate ? ['original'] : ['original', 'new']);
@@ -207,6 +210,17 @@ it('rejects ambiguous attachments without selecting or changing any row', functi
         ->toBe(['first', 'second']);
 })->with([['get', 'form'], ['get', 'list'], ['put', 'update'], ['delete', 'destroy']]);
 
+it('rejects an ambiguous edit even if only one row would change', function (): void {
+    $this->item->categories()->attach($this->category, ['pivot_1' => 'first']);
+    $this->item->categories()->attach($this->category, ['pivot_1' => 'second']);
+
+    asAdmin()->put(pivotRoute($this->resource, $this->item, $this->category, 'update'), ['pivot_1' => 'first'])
+        ->assertStatus(409);
+
+    expect($this->item->categories()->newPivotQuery()->orderBy('id')->pluck('pivot_1')->all())
+        ->toBe(['first', 'second']);
+});
+
 it('targets one repeated attachment by its pivot key and custom accessor', function (string $method, string $action): void {
     $this->resource->setTestModel(CustomPivotItem::class)->setTestPolicy(false);
     foreach (['first', 'second'] as $value) {
@@ -223,6 +237,7 @@ it('targets one repeated attachment by its pivot key and custom accessor', funct
         return;
     }
 
+    $response->assertJsonPath('message', __($method === 'put' ? 'moonshine::ui.saved' : 'moonshine::ui.deleted'));
     expect($this->item->categories()->newPivotQuery()->orderBy('id')->pluck('pivot_1')->all())
         ->toBe($method === 'put' ? ['first', 'changed'] : ['first']);
 })->with([['get', 'form'], ['get', 'list'], ['put', 'update'], ['delete', 'destroy']]);
@@ -279,7 +294,50 @@ it('includes the loaded pivot key on both actions for tables and cards', functio
         ->assertSee('<i>Music</i>')
         ->assertDontSee('<i>Music</i>', false);
 
-    foreach ($this->item->categories()->newPivotQuery()->pluck('id') as $id) {
+    $ids = $this->item->categories()->newPivotQuery()->pluck('id');
+    asAdmin()->get(pivotRoute($this->resource, $this->item, $this->category, 'form', $ids->first()))
+        ->assertOk()
+        ->assertSee('<i>Music</i>')
+        ->assertSee($cards ? 'cards_updated:belongs_to_many_categories' : 'table_updated:belongs_to_many_categories');
+
+    foreach ($ids as $id) {
         expect(substr_count($response->getContent(), '_pivot=' . $id))->toBeGreaterThanOrEqual(2);
     }
 })->with([false, true]);
+
+it('submits the correct pivot action and only resets the create form', function (bool $update): void {
+    $this->resource->setTestModel(CustomPivotItem::class)->setTestPolicy(false);
+    $this->item->categories()->attach($this->category);
+    $category = $update ? $this->category : null;
+    $id = $update ? $this->item->categories()->newPivotQuery()->value('id') : null;
+    $action = pivotRoute($this->resource, $this->item, $category, $update ? 'update' : 'store', $id);
+    $name = 'pivot-form-test-category-resource-' . ($category?->getKey() ?? 'create');
+    $events = 'table_updated:belongs_to_many_categories' . ($update ? '' : ",form_reset:$name");
+
+    asAdmin()->get(pivotRoute($this->resource, $this->item, $category, 'form', $id))
+        ->assertOk()
+        ->assertSee('action="' . $action . '"', false)
+        ->assertSee('data-component="' . $name . '"', false)
+        ->assertSee("async(`$events`", false);
+})->with(['edit' => true, 'create' => false]);
+
+it('does not accept a pivot key that the relation does not expose', function (): void {
+    $this->item->categories()->attach($this->category);
+    $id = $this->item->categories()->newPivotQuery()->value('id');
+
+    asAdmin()->delete(pivotRoute($this->resource, $this->item, $this->category, 'destroy', $id))
+        ->assertNotFound();
+
+    expect($this->item->categories()->count())->toBe(1);
+});
+
+it('returns an empty row when the requested attachment has been removed', function (): void {
+    $this->resource->setTestModel(CustomPivotItem::class)->setTestPolicy(false);
+    $this->item->categories()->attach($this->category);
+    $id = $this->item->categories()->newPivotQuery()->value('id');
+    $this->item->categories()->detach($this->category);
+
+    asAdmin()->get(pivotRoute($this->resource, $this->item, $this->category, 'list', $id))
+        ->assertOk()
+        ->assertContent('');
+});
