@@ -186,7 +186,9 @@ final class CrudController extends MoonShineController
     ): Response {
         /* @var \MoonShine\Crud\Resources\CrudResource $resource */
         $resource = $request->getResource();
-        $item = $resource->getItemOrInstance();
+        $item = $request instanceof StoreFormRequest
+            ? $resource->getDataInstance()
+            : $resource->getItemOrInstance();
 
         $resource->setActivePage(
             $resource->getFormPage()
