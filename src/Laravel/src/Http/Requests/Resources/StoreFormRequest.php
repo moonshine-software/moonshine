@@ -14,6 +14,14 @@ use Throwable;
 
 final class StoreFormRequest extends MoonShineFormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        // A relationship form may carry a parent ID, but store always validates a new item.
+        $this->getResource()?->setItemID(false)->setItem(null);
+
+        parent::prepareForValidation();
+    }
+
     /**
      * @throws ResourceException
      * @throws Throwable

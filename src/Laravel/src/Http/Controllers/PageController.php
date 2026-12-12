@@ -22,6 +22,8 @@ class PageController extends MoonShineController
             ->checkUrl();
 
         if ($request->wantsJson() && $request->hasHeader('X-MS-Structure')) {
+            $this->authorizeResourcePage($crudRequest);
+
             return $this->structureResponse($page, $request);
         }
 
