@@ -14,7 +14,7 @@ class CustomPivotItem extends Item
     {
         return $this->belongsToMany(Category::class, 'category_item', 'item_id', 'category_id')
             ->as('membership')
-            ->withPivot(['pivot_1', 'pivot_2', 'pivot_3']);
+            ->withPivot(['id', 'pivot_1', 'pivot_2', 'pivot_3']);
     }
 
     public function keyedCategories(): BelongsToMany

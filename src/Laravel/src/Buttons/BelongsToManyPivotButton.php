@@ -36,12 +36,14 @@ final class BelongsToManyPivotButton
         /** @var int|string|null $itemID */
         $itemID = data_get($field->getNowOnQueryParams(), 'resourceItem', moonshineRequest()->getItemID());
 
+        $pivotAccessor = $field->getPivotAs();
         $action = static fn (mixed $data) => $parentResource->getRoute(
             'belongs-to-many-pivot.form',
             $itemID,
             [
                 'pageUri' => $parentPage->getUriKey(),
                 '_relation' => $field->getRelationName(),
+                '_pivot' => $update ? self::pivotKey($data, $pivotAccessor) : null,
                 '_key' => $update ? ($data instanceof Model ? $resource->getCaster()->cast($data)->getKey() : null) : null,
             ]
         );
@@ -90,12 +92,14 @@ final class BelongsToManyPivotButton
 
         $tableName = $field->getTableComponentName();
 
+        $pivotAccessor = $field->getPivotAs();
         $url = static fn (mixed $data) => $parentResource->getRoute(
             'belongs-to-many-pivot.destroy',
             $itemID,
             [
                 'pageUri' => $parentPage->getUriKey(),
                 '_relation' => $field->getRelationName(),
+                '_pivot' => self::pivotKey($data, $pivotAccessor),
                 '_key' => ($data instanceof Model ? $resource->getCaster()->cast($data)->getKey() : null),
             ]
         );
@@ -108,7 +112,7 @@ final class BelongsToManyPivotButton
                 static fn (mixed $item, ?DataWrapperContract $data): bool => $data?->getKey() !== null
                     && $resource->hasAction(Action::DELETE)
                     && $item instanceof Model
-                && $resource->setItem($item)->can(Ability::DELETE)
+                    && $resource->setItem($item)->can(Ability::DELETE)
             )
             ->async(
                 method: HttpMethod::DELETE,
@@ -124,5 +128,17 @@ final class BelongsToManyPivotButton
             ->icon('trash')
             ->name("belongs-to-many-pivot-{$field->getRelationName()}-delete")
             ->showInLine();
+    }
+
+    private static function pivotKey(mixed $item, string $accessor): int|string|null
+    {
+        if (! $item instanceof Model || ! $item->relationLoaded($accessor)) {
+            return null;
+        }
+
+        $pivot = $item->getRelation($accessor);
+        $key = $pivot instanceof Model ? ($pivot->getAttributes()[$pivot->getKeyName()] ?? null) : null;
+
+        return \is_int($key) || \is_string($key) ? $key : null;
     }
 }

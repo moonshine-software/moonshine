@@ -6,6 +6,7 @@ namespace MoonShine\Laravel\Http\Controllers;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany as BelongsToManyRelation;
 use MoonShine\Contracts\Core\DependencyInjection\FieldsContract;
 use MoonShine\Contracts\UI\FieldContract;
 use MoonShine\Contracts\UI\FormBuilderContract;
@@ -17,6 +18,7 @@ use MoonShine\Laravel\Http\Requests\Relations\BelongsToManyPivotRequest;
 use MoonShine\Laravel\Http\Requests\Relations\RelationModelFieldRequest;
 use MoonShine\Laravel\Resources\ModelResource;
 use MoonShine\Support\AlpineJs;
+use MoonShine\Support\DisplayHtml;
 use MoonShine\Support\Enums\FormMethod;
 use MoonShine\Support\Enums\JsEvent;
 use MoonShine\Support\Enums\ToastType;
@@ -24,7 +26,6 @@ use MoonShine\UI\Components\FormBuilder;
 use MoonShine\UI\Fields\Hidden;
 use MoonShine\UI\Fields\Preview;
 use MoonShine\UI\Fields\Select;
-use Stringable;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -52,13 +53,12 @@ final class BelongsToManyPivotController extends MoonShineController
 
         $field->fillCast($parent, $request->getResourceOrFail()->getCaster());
 
-        /** @var \Illuminate\Database\Eloquent\Relations\BelongsToMany<Model, Model> $relation */
-        $relation = $field->getRelationFor($parent);
+        $pivotKey = null;
 
         if ($update) {
-            $item = $relation
-                ->wherePivot($relation->getRelatedPivotKeyName(), $relatedKey)
-                ->firstOrFail();
+            $relation = $field->getRelationFor($parent);
+            $pivotKey = $this->scopePivot($relation, $request);
+            $item = $this->findPivotItem($relation, $relatedKey) ?? abort(Response::HTTP_NOT_FOUND);
 
             /** @var Model|null $pivot */
             $pivot = $item->getRelation($field->getPivotAs());
@@ -72,25 +72,16 @@ final class BelongsToManyPivotController extends MoonShineController
         $parentResource = $request->getResourceOrFail();
         $parentPage = $request->getPage();
 
-        $action = $update
-            ? static fn (Model $data) => $parentResource->getRoute(
-                'belongs-to-many-pivot.update',
-                $parentResource->getCaster()->cast($data),
-                query: [
+        $action = $parentResource->getRoute(
+            $update ? 'belongs-to-many-pivot.update' : 'belongs-to-many-pivot.store',
+            $parentResource->getCaster()->cast($parent),
+            query: [
                 'pageUri' => $parentPage->getUriKey(),
                 '_relation' => $field->getRelationName(),
                 '_key' => $relatedKey,
+                '_pivot' => $pivotKey,
             ],
-            )
-            : static fn (Model $data) => $parentResource->getRoute(
-                'belongs-to-many-pivot.store',
-                $parentResource->getCaster()->cast($data),
-                query: [
-                'pageUri' => $parentPage->getUriKey(),
-                '_relation' => $field->getRelationName(),
-                '_key' => $relatedKey,
-            ],
-            );
+        );
 
         $getFields = function () use ($field, $item, $update): array {
             $fields = $field->getFields();
@@ -127,7 +118,7 @@ final class BelongsToManyPivotController extends MoonShineController
         $formName = "pivot-form-{$resource->getUriKey()}-" . ($update ? $relatedKey : 'create');
         $tableName = $field->getTableComponentName();
 
-        return (string)FormBuilder::make($action($parent))
+        return (string)FormBuilder::make($action)
             ->fields($getFields)
             ->name($formName)
             ->when(
@@ -182,17 +173,47 @@ final class BelongsToManyPivotController extends MoonShineController
 
         $callback = $field->getFormattedValueCallback();
 
-        if ($callback instanceof Closure) {
-            /** @var string|int|float|bool|Stringable|null $label */
-            $label = $callback($relatedItem, 0, $field);
+        $label = $callback instanceof Closure
+            ? $callback($relatedItem, 0, $field)
+            : data_get($relatedItem, $field->getResourceColumn(), '');
 
-            return (string) $label;
+        return DisplayHtml::make($label, $field->isEscapeOptionLabels())->toHtml();
+    }
+
+    /**
+     * @param BelongsToManyRelation<Model, Model> $relation
+     */
+    private function scopePivot(BelongsToManyRelation $relation, RelationModelFieldRequest $request): ?string
+    {
+        $pivotKey = $request->query('_pivot');
+
+        if ($pivotKey === null) {
+            return null;
         }
 
-        /** @var string|int|float|bool|Stringable|null $label */
-        $label = data_get($relatedItem, $field->getResourceColumn(), '');
+        $column = $relation->newPivot()->getKeyName();
+        abort_unless(
+            \is_string($pivotKey) && filled($pivotKey) && $relation->hasPivotColumn($column),
+            Response::HTTP_NOT_FOUND,
+        );
 
-        return (string) $label;
+        $relation->wherePivot($column, $pivotKey);
+
+        return $pivotKey;
+    }
+
+    /**
+     * @param BelongsToManyRelation<Model, Model> $relation
+     */
+    private function findPivotItem(BelongsToManyRelation $relation, string $relatedKey): ?Model
+    {
+        $items = $relation->wherePivot($relation->getRelatedPivotKeyName(), $relatedKey)
+            ->limit(2)
+            ->get();
+
+        abort_if($items->count() > 1, Response::HTTP_CONFLICT);
+
+        return $items->first();
     }
 
     /**
@@ -219,13 +240,26 @@ final class BelongsToManyPivotController extends MoonShineController
             );
         }
 
-        $pivotData = $this->extractPivotData($request, $field);
+        $relation = $field->getRelationFor($parent);
 
-        $field->getRelationFor($parent)->attach($relatedKey, $pivotData);
+        return $relation->getQuery()->getConnection()->transaction(function () use ($request, $parent, $field, $relation, $relatedKey): JsonResponse {
+            if ($field->isDeduplicate()) {
+                // Serialize concurrent attaches even when the pivot table has no unique constraint.
+                $parent->newModelQuery()->whereKey($parent->getKey())->lockForUpdate()->firstOrFail();
 
-        return $this->json(
-            message: __('moonshine::ui.saved'),
-        );
+                if ($relation->newPivotStatementForId($relatedKey)->exists()) {
+                    return $this->json(
+                        message: __('validation.unique', ['attribute' => $field->getResourceColumnLabel()]),
+                        messageType: ToastType::ERROR,
+                        status: Response::HTTP_CONFLICT,
+                    );
+                }
+            }
+
+            $relation->attach($relatedKey, $this->extractPivotData($request, $field));
+
+            return $this->json(message: __('moonshine::ui.saved'));
+        });
     }
 
     /**
@@ -233,38 +267,21 @@ final class BelongsToManyPivotController extends MoonShineController
      */
     public function update(BelongsToManyPivotRequest $request): JsonResponse
     {
-        $parent = $request->getResourceOrFail()->getItemOrInstance();
-
-        /** @var null|BelongsToMany $field */
-        $field = $request->getPageField(BelongsToMany::class);
-
-        if ($field === null) {
-            throw ModelRelationFieldException::notFound();
-        }
-
-        $relatedKey = $request->string('_key')->value();
-
-        if (blank($relatedKey)) {
-            return $this->json(
-                message: __('moonshine::ui.saved_error'),
-                messageType: ToastType::ERROR,
-                status: Response::HTTP_BAD_REQUEST,
-            );
-        }
-
-        $pivotData = $this->extractPivotData($request, $field);
-
-        $field->getRelationFor($parent)->updateExistingPivot($relatedKey, $pivotData);
-
-        return $this->json(
-            message: __('moonshine::ui.saved'),
-        );
+        return $this->changePivot($request, delete: false);
     }
 
     /**
      * @throws Throwable
      */
     public function destroy(BelongsToManyPivotRequest $request): JsonResponse
+    {
+        return $this->changePivot($request, delete: true);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    private function changePivot(BelongsToManyPivotRequest $request, bool $delete): JsonResponse
     {
         $parent = $request->getResourceOrFail()->getItemOrInstance();
 
@@ -285,10 +302,28 @@ final class BelongsToManyPivotController extends MoonShineController
             );
         }
 
-        $field->getRelationFor($parent)->detach($relatedKey);
+        $relation = $field->getRelationFor($parent);
+        $this->scopePivot($relation, $request);
+
+        $relation->getQuery()->getConnection()->transaction(function () use ($request, $field, $relation, $relatedKey, $delete): void {
+            // Older URLs and pivot tables without a primary key can only identify a unique pair.
+            $rows = $relation->newPivotStatementForId($relatedKey)
+                ->limit(2)
+                ->lockForUpdate()
+                ->get([$relation->getRelatedPivotKeyName()]);
+
+            abort_if($rows->isEmpty(), Response::HTTP_NOT_FOUND);
+            abort_if($rows->count() > 1, Response::HTTP_CONFLICT);
+
+            $affected = $delete
+                ? $relation->detach($relatedKey)
+                : $relation->updateExistingPivot($relatedKey, $this->extractPivotData($request, $field));
+
+            abort_if($affected > 1, Response::HTTP_CONFLICT);
+        });
 
         return $this->json(
-            message: __('moonshine::ui.deleted'),
+            message: __($delete ? 'moonshine::ui.deleted' : 'moonshine::ui.saved'),
         );
     }
 
@@ -321,7 +356,12 @@ final class BelongsToManyPivotController extends MoonShineController
         $value = $field->getComponent();
 
         if ($value instanceof TableBuilderContract && $request->filled('_key')) {
-            return (string)$this->responseWithTable($value, $field->getResource());
+            // Reload through the parent relation so the row keeps its pivot data and action URLs.
+            $relation = $field->getRelationFor($parentItem);
+            $this->scopePivot($relation, $request);
+            $item = $this->findPivotItem($relation, $request->string('_key')->value());
+
+            return $item instanceof Model ? (string) $value->items([$item])->getRows()->first() : '';
         }
 
         return (string)$value;

@@ -43,7 +43,12 @@ function belongsToManyPivotButtons(BelongsToMany $field): array
     ];
 }
 
-it('shows edit and delete buttons for a pivot row and targets its key', function (): void {
+it('targets the related key and the pivot key when loaded', function (bool $withPivotKey): void {
+    if ($withPivotKey) {
+        $this->item->categories()->attach($this->category);
+        $this->category = $this->item->categories()->withPivot('id')->sole();
+    }
+
     $field = belongsToManyPivotField($this->parentResource, $this->item->getKey());
 
     foreach (belongsToManyPivotButtons($field) as $type => $button) {
@@ -55,10 +60,11 @@ it('shows edit and delete buttons for a pivot row and targets its key', function
             ->and($button->getUrl())->toBe($this->parentResource->getRoute($route, $this->item->getKey(), [
                 'pageUri' => $this->parentResource->getFormPage()->getUriKey(),
                 '_relation' => 'categories',
+                '_pivot' => $withPivotKey ? $this->category->pivot->getKey() : null,
                 '_key' => $this->category->getKey(),
             ]));
     }
-});
+})->with([true, false]);
 
 it('hides edit and delete buttons for a row without a key', function (?Category $category): void {
     $field = belongsToManyPivotField($this->parentResource, $this->item->getKey());
