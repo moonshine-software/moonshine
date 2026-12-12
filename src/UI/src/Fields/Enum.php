@@ -70,13 +70,13 @@ class Enum extends Select implements CanBeEnum
             return null;
         };
 
-        if ($this->attached !== null && (\is_int($value) || \is_string($value))) {
-            $value = $rescueEnum(fn () => $this->attached::tryFrom($value)) ?? $value;
+        $enumClass = $this->attached;
+
+        if ($enumClass !== null && (\is_int($value) || \is_string($value))) {
+            $value = $rescueEnum(static fn () => $enumClass::tryFrom($value)) ?? $value;
         }
 
         if ($this->isMultiple()) {
-            $enumClass = $this->attached;
-
             if ($enumClass === null) {
                 return parent::resolvePreview();
             }

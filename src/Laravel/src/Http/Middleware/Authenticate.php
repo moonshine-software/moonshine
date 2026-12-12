@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MoonShine\Laravel\Http\Middleware;
 
 use Illuminate\Auth\Middleware\Authenticate as Middleware;
+use Illuminate\Http\Request;
 use MoonShine\Laravel\MoonShineAuth;
 
 class Authenticate extends Middleware
@@ -28,6 +29,7 @@ class Authenticate extends Middleware
 
     }
 
+    /** @param Request $request */
     protected function redirectTo($request): string
     {
         return moonshineRouter()->to('login');

@@ -536,11 +536,11 @@ class HasMany extends ModelRelationField implements
             return true;
         }
 
-        return Collection::make($actions)->every(fn (Action $action): bool => \in_array(
-            $action,
-            $this->activeActions->toArray(),
-            true
-        ));
+        $activeActions = $this->activeActions->toArray();
+
+        return Collection::make($actions)->every(
+            static fn (Action $action): bool => \in_array($action, $activeActions, true)
+        );
     }
 
     /**

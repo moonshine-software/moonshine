@@ -101,7 +101,7 @@ abstract class CrudResource extends Resource implements
     abstract public function findItem(bool $orFail = false): ?DataWrapperContract;
 
     /**
-     * @return iterable<array-key, TData>
+     * @return iterable<array-key, TData>|CursorPaginator<array-key, TData>|Paginator<array-key, TData>
      */
     abstract public function getItems(): iterable|Collection|LazyCollection|CursorPaginator|Paginator;
 

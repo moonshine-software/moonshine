@@ -7,6 +7,7 @@ namespace MoonShine\Crud\Concerns\Page;
 use MoonShine\Contracts\UI\ComponentContract;
 use MoonShine\Crud\Components\Fragment;
 use MoonShine\Crud\Contracts\Page\IndexPageContract;
+use MoonShine\Crud\TypeCasts\PaginatorCaster;
 use MoonShine\Support\AlpineJs;
 use MoonShine\Support\Enums\JsEvent;
 
@@ -40,7 +41,7 @@ trait HasListComponent
 
     public function getListComponent(bool $withoutFragment = false): ComponentContract
     {
-        $items = $this->isLazy() ? [] : $this->getResourceOrFail()->getItems();
+        $items = $this->isLazy() ? [] : PaginatorCaster::toIterable($this->getResourceOrFail()->getItems());
         /** @var TFields $fields */
         $fields = $this->getResourceOrFail()->getIndexFields();
 

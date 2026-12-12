@@ -11,6 +11,7 @@ use MoonShine\Contracts\UI\TableBuilderContract;
 use MoonShine\Core\Traits\WithCore;
 use MoonShine\Crud\Contracts\Page\IndexPageContract;
 use MoonShine\Crud\Contracts\PageComponents\DefaultListComponentContract;
+use MoonShine\Crud\TypeCasts\PaginatorCaster;
 use MoonShine\UI\Components\Table\TableBuilder;
 
 final class DefaultListComponent implements DefaultListComponentContract
@@ -56,7 +57,7 @@ final class DefaultListComponent implements DefaultListComponentContract
                     $table->lazy()->whenAsync(
                         fn (TableBuilderContract $t): TableBuilderContract
                             => $t->items(
-                                $resource->getItems(),
+                                PaginatorCaster::toIterable($resource->getItems()),
                             )->withNotFound(),
                     );
                 },

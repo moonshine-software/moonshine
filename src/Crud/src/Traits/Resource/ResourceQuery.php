@@ -63,7 +63,7 @@ trait ResourceQuery
     protected string $queryParamPrefix = '';
 
     /**
-     * @return iterable<array-key, T>
+     * @return iterable<array-key, T>|CursorPaginator<array-key, T>|Paginator<array-key, T>
      */
     abstract public function getItems(): iterable|Collection|LazyCollection|CursorPaginator|Paginator;
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MoonShine\Crud\TypeCasts;
 
+use Illuminate\Contracts\Pagination\CursorPaginator;
+use Illuminate\Contracts\Pagination\Paginator as LaravelPaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use MoonShine\Contracts\Core\Paginator\PaginatorCasterContract;
@@ -21,6 +23,24 @@ final readonly class PaginatorCaster implements PaginatorCasterContract
         private iterable $originalData,
         private string $pageName = 'page',
     ) {
+    }
+
+    /**
+     * Keep iterable paginators intact so the table can resolve their pagination metadata.
+     *
+     * @template T
+     * @param iterable<array-key, T>|CursorPaginator<array-key, T>|LaravelPaginator<array-key, T> $items
+     * @return iterable<array-key, T>
+     */
+    public static function toIterable(iterable|CursorPaginator|LaravelPaginator $items): iterable
+    {
+        if (! is_iterable($items)) {
+            return $items->items();
+        }
+
+        // Laravel paginators iterate the same keyed collection returned by items().
+        /** @var iterable<array-key, T> $items */
+        return $items;
     }
 
     /**

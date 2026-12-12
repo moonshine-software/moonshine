@@ -11,6 +11,7 @@ use MoonShine\Contracts\Core\DependencyInjection\CrudRequestContract;
 use MoonShine\Contracts\UI\FieldContract;
 use MoonShine\Crud\Contracts\Notifications\MoonShineNotificationContract;
 use MoonShine\Crud\Resources\CrudResource;
+use MoonShine\Crud\TypeCasts\PaginatorCaster;
 use MoonShine\Laravel\Http\Requests\MoonShineFormRequest;
 use MoonShine\Laravel\Http\Requests\Resources\DeleteFormRequest;
 use MoonShine\Laravel\Http\Requests\Resources\MassDeleteFormRequest;
@@ -53,7 +54,7 @@ final class CrudController extends MoonShineController
         );
 
         return $resource->modifyCollectionResponse(
-            $resource->getItems()
+            PaginatorCaster::toIterable($resource->getItems())
         );
     }
 

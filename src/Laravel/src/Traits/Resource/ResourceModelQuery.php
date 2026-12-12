@@ -55,12 +55,11 @@ trait ResourceModelQuery
     protected bool $disableQueryFeatures = false;
 
     /**
-     * @return iterable<array-key, T>
+     * @return iterable<array-key, T>|CursorPaginator<array-key, T>|Paginator<array-key, T>
      * @throws Throwable
      */
     public function getItems(): iterable|Collection|LazyCollection|CursorPaginator|Paginator
     {
-        /** @var iterable<array-key, T> */
         return $this->isPaginationUsed()
             ? $this->paginate()
             : $this->getQuery()->get();

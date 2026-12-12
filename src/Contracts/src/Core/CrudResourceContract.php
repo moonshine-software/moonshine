@@ -109,7 +109,7 @@ interface CrudResourceContract extends
     public function isItemExists(): bool;
 
     /**
-     * @return iterable<array-key, TData>
+     * @return iterable<array-key, TData>|CursorPaginator<array-key, TData>|Paginator<array-key, TData>
      */
     public function getItems(): iterable|Collection|LazyCollection|CursorPaginator|Paginator;
 
