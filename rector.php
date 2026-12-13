@@ -2,12 +2,10 @@
 
 declare(strict_types=1);
 
-use Rector\CodeQuality\Rector\If_\ExplicitBoolCompareRector;
 use Rector\CodingStyle\Rector\ArrowFunction\ArrowFunctionDelegatingCallToFirstClassCallableRector;
 use Rector\CodingStyle\Rector\Closure\ClosureDelegatingCallToFirstClassCallableRector;
 use Rector\CodingStyle\Rector\FuncCall\FunctionFirstClassCallableRector;
 use Rector\CodeQuality\Rector\Catch_\ThrowWithPreviousExceptionRector;
-use Rector\DeadCode\Rector\ClassMethod\RemoveParentDelegatingConstructorRector;
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessReturnTagRector;
@@ -31,7 +29,6 @@ return static function (RectorConfig $rectorConfig): void {
         __DIR__ . '/src/UI/resources',
         // Laravel
         __DIR__ . '/src/Laravel/stubs',
-        ExplicitBoolCompareRector::class,
         FunctionFirstClassCallableRector::class,
         ClosureDelegatingCallToFirstClassCallableRector::class,
         ArrowFunctionDelegatingCallToFirstClassCallableRector::class,
@@ -40,7 +37,6 @@ return static function (RectorConfig $rectorConfig): void {
         RemoveUselessParamTagRector::class,
         RemoveNonExistingVarAnnotationRector::class,
         StringClassNameToClassConstantRector::class,
-        RemoveParentDelegatingConstructorRector::class,
         ThrowWithPreviousExceptionRector::class,
     ]);
 
