@@ -366,8 +366,27 @@ class BelongsToMany extends ModelRelationField implements
         /** @var Collection<array-key, Model> $values */
         $values = $this->memoizeValues ?? ($this->isAsyncSearch() ? Collection::wrap($this->toValue()) : $this->resolveValuesQuery()->get());
 
-        return $values->map(function ($value) {
-            if (! $this->isValueWithModels()) {
+        $hasModelValues = ! $values->isEmpty() && $this->isValueWithModels();
+        $selected = $hasModelValues && $this->isDeduplicate()
+            ? Collection::wrap($this->toValue())
+            : Collection::make();
+
+        $selectedByKey = [];
+
+        foreach ($selected as $item) {
+            if (! $item instanceof Model) {
+                continue;
+            }
+
+            $key = $item->getKey();
+
+            if (\is_int($key) || \is_string($key)) {
+                $selectedByKey[(\is_int($key) ? 'int:' : 'string:') . $key] ??= $item;
+            }
+        }
+
+        return $values->map(function ($value) use ($hasModelValues, $selected, $selectedByKey) {
+            if (! $hasModelValues) {
                 return $value
                     ->setRelations([
                         $this->getPivotAs() => [],
@@ -378,9 +397,12 @@ class BelongsToMany extends ModelRelationField implements
                 return $value;
             }
 
+            $key = $value->getKey();
+
             /** @var Model|null $checked */
-            $checked = Collection::wrap($this->toValue())
-                ->first(static fn (mixed $item): bool => $item instanceof Model && $item->getKey() === $value->getKey());
+            $checked = \is_int($key) || \is_string($key)
+                ? ($selectedByKey[(\is_int($key) ? 'int:' : 'string:') . $key] ?? null)
+                : $selected->first(static fn (mixed $item): bool => $item instanceof Model && $item->getKey() === $key);
 
             return $value
                 ->setRelations($checked?->getRelations() ?? $value->getRelations());
