@@ -9,10 +9,13 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use MoonShine\Contracts\Core\DependencyInjection\FileExtensionsConfiguratorContract;
 use MoonShine\Contracts\UI\ComponentAttributesBagContract;
+use MoonShine\Contracts\UI\RelationFieldContract;
 use MoonShine\Support\Components\MoonShineComponentAttributeBag;
 use MoonShine\Support\DTOs\FileItemExtra;
 use MoonShine\Support\Stringify;
 use MoonShine\UI\Contracts\FileableContract;
+use MoonShine\UI\Fields\Json;
+use MoonShine\UI\Fields\Template;
 use MoonShine\UI\Traits\WithStorage;
 
 trait FileTrait
@@ -301,7 +304,7 @@ trait FileTrait
         $this->remainingValues = new Collection($values);
     }
 
-    /** @return Collection<array-key, string|null> */
+    /** @return Collection<array-key, covariant string|null> */
     public function getRemainingValues(): Collection
     {
         if (! \is_null($this->remainingValues)) {
@@ -312,17 +315,55 @@ trait FileTrait
             return $values;
         }
 
-
         if (! \is_null($this->remainingValuesResolver)) {
             return \call_user_func($this->remainingValuesResolver, $this);
         }
 
-        /** @var Collection<array-key, string|null> */
-        return Collection::wrap(
-            $this->getCore()->getRequest()->get(
-                $this->getHiddenRemainingValuesKey(),
-            ),
+        $requested = Collection::wrap(
+            $this->getCore()->getRequest()->get($this->getHiddenRemainingValuesKey()),
         );
+
+        if ($requested->isEmpty()) {
+            return new Collection();
+        }
+
+        $stored = $this->getStoredFilePaths();
+
+        return $requested
+            ->filter(static fn (mixed $path): bool => \is_string($path) && $stored->containsStrict($path))
+            ->values();
+    }
+
+    /** @return Collection<array-key, mixed> */
+    private function getStoredFilePaths(): Collection
+    {
+        $field = $this;
+        $path = '';
+
+        // Rows can be reordered, so match the same column across the stored rows.
+        while (($parent = $field->getParent()) instanceof Json
+            || $parent instanceof Template
+            || $parent instanceof RelationFieldContract
+        ) {
+            $multiple = match (true) {
+                $parent instanceof Json => ! $parent->isObjectMode(),
+                $parent instanceof RelationFieldContract => ! $parent->isToOne(),
+                default => \array_is_list(Collection::wrap($parent->toValue(withDefault: false))->all()),
+            };
+
+            $path = $field->getColumn() . ($path === '' ? '' : ".$path");
+            if ($multiple) {
+                $path = "*.$path";
+            }
+
+            $field = $parent;
+        }
+
+        $values = $field->toValue(withDefault: false);
+
+        return $path === ''
+            ? Collection::wrap($values)
+            : Collection::wrap(data_get($values, $path))->flatten(1);
     }
 
     public function isAllowedExtension(string $extension): bool
@@ -397,6 +438,11 @@ trait FileTrait
         $values = Collection::wrap(
             $this->toValue(withDefault: false),
         );
+
+        if ($values->isNotEmpty() && $this->hasParent()) {
+            $stored = $this->getStoredFilePaths();
+            $values = $values->filter(static fn (?string $path): bool => $stored->containsStrict($path));
+        }
 
         $values->diff($this->getRemainingValues())->each(
             function (?string $file) use ($newValue): void {

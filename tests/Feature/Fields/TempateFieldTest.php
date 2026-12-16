@@ -125,11 +125,10 @@ it('apply as base with file', function () {
 });
 
 it('apply as base with file stay hidden', function () {
-    baseTemplateSaveFile($this->item);
+    $file = UploadedFile::fake()->create('test.csv');
+    baseTemplateSaveFile($this->item, $file);
 
     $this->item->refresh();
-
-    $file = UploadedFile::fake()->create('test.csv');
 
     $data = ['hidden_file' => $file->hashName()];
 
@@ -141,11 +140,10 @@ it('apply iterable as base with file', function () {
 });
 
 it('apply iterable as base with file stay hidden', function () {
-    baseTemplateIterableSaveFile($this->item);
+    $file = UploadedFile::fake()->create('test.csv');
+    baseTemplateIterableSaveFile($this->item, $file);
 
     $this->item->refresh();
-
-    $file = UploadedFile::fake()->create('test.csv');
 
     $data = [
         ['hidden_file' => $file->hashName()],

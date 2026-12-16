@@ -233,6 +233,21 @@ it('apply as base with pivot and file stay by hidden', function () {
     });
 });
 
+it('does not retain a pivot file from a different item', function (): void {
+    $category = Category::factory()->create();
+    $key = $category->getKey();
+    createItem()->categories()->attach($key, ['pivot_3' => 'other.csv']);
+
+    testBelongsToManyValue(
+        addFieldsToTestResource($this->field),
+        $this->item,
+        [$key => $key],
+        [$key => ['pivot' => ['hidden_pivot_3' => 'other.csv']]]
+    );
+
+    expect($this->item->categories->sole()->pivot->pivot_3)->toBeNull();
+});
+
 it('apply as tree', function () {
     $resource = addFieldsToTestResource(
         $this->field->tree('category_id')

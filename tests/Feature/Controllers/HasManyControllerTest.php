@@ -224,3 +224,41 @@ it('uses related resource context for nested relation fields in form component',
         ->assertDontSee("belongs-to-many-pivot/form/{$categoryResource->getFormPage()->getUriKey()}/{$categoryResource->getUriKey()}/{$category->getKey()}?_relation=categories", false)
     ;
 });
+
+it('honours the relation builder when refreshing a comment', function (): void {
+    $item = createItem();
+    $comment = $item->comments->first();
+
+    $resource = TestResourceBuilder::new(Item::class)->setTestFields([
+        HasMany::make('Comments', 'comments', resource: TestCommentResource::class)
+            ->modifyBuilder(static fn ($query) => $query->whereKeyNot($comment->getKey())),
+    ]);
+
+    asAdmin()->get($this->moonshineCore->getRouter()->to('has-many.list', [
+        'pageUri' => PageType::FORM->value,
+        'resourceUri' => $resource->getUriKey(),
+        'resourceItem' => $item->getKey(),
+        '_relation' => 'comments',
+        '_key' => $comment->getKey(),
+    ]))->assertOk()->assertContent('');
+});
+
+it('refreshes only comments of the current item across pages', function (bool $related): void {
+    $item = createItem(countComments: 4);
+    $comment = ($related ? $item : createItem())->comments->first();
+
+    $response = asAdmin()->get($this->moonshineCore->getRouter()->to('has-many.list', [
+        'pageUri' => PageType::FORM->value,
+        'resourceUri' => 'test-item-resource',
+        'resourceItem' => $item->getKey(),
+        '_relation' => 'comments',
+        '_key' => $comment->getKey(),
+        'page' => 2,
+    ]))->assertOk();
+
+    if ($related) {
+        $response->assertSee($comment->content);
+    } else {
+        $response->assertContent('');
+    }
+})->with([true, false]);

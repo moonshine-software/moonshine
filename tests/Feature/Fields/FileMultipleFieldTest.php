@@ -157,6 +157,21 @@ it('after destroy disableDeleteFiles', function () {
     Storage::disk('public')->assertExists('items/' . $files[1]->hashName());
 });
 
+it('retains only existing files in submitted order alongside new uploads', function (): void {
+    $resource = multipleFileResource();
+    $files = saveMultipleFiles($resource, $this->item);
+    $first = 'items/' . $files[0]->hashName();
+    $second = 'items/' . $files[1]->hashName();
+    $new = UploadedFile::fake()->create('new.csv');
+
+    asAdmin()->put(
+        $resource->getRoute('crud.update', $this->item->getKey()),
+        ['hidden_files' => [$second, 'items/other.csv', $first], 'files' => [$new]]
+    )->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($this->item->refresh()->files->all())->toBe([$second, $first, 'items/' . $new->hashName()]);
+});
+
 function multipleFileResource(): TestResource
 {
     return addFieldsToTestResource(
