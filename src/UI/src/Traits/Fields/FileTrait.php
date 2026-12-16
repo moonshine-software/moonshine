@@ -13,6 +13,8 @@ use MoonShine\Support\Components\MoonShineComponentAttributeBag;
 use MoonShine\Support\DTOs\FileItemExtra;
 use MoonShine\Support\Stringify;
 use MoonShine\UI\Contracts\FileableContract;
+use MoonShine\UI\Fields\Json;
+use MoonShine\UI\Fields\Template;
 use MoonShine\UI\Traits\WithStorage;
 
 trait FileTrait
@@ -301,7 +303,7 @@ trait FileTrait
         $this->remainingValues = new Collection($values);
     }
 
-    /** @return Collection<array-key, string|null> */
+    /** @return Collection<array-key, covariant string|null> */
     public function getRemainingValues(): Collection
     {
         if (! \is_null($this->remainingValues)) {
@@ -312,17 +314,59 @@ trait FileTrait
             return $values;
         }
 
-
         if (! \is_null($this->remainingValuesResolver)) {
             return \call_user_func($this->remainingValuesResolver, $this);
         }
 
-        /** @var Collection<array-key, string|null> */
-        return Collection::wrap(
-            $this->getCore()->getRequest()->get(
-                $this->getHiddenRemainingValuesKey(),
-            ),
+        $requested = Collection::wrap(
+            $this->getCore()->getRequest()->get($this->getHiddenRemainingValuesKey()),
         );
+
+        if ($requested->isEmpty()) {
+            return new Collection();
+        }
+
+        $stored = $this->getStoredFilePaths();
+
+        return $requested
+            ->filter(static fn (mixed $path): bool => \is_string($path) && $stored->containsStrict($path))
+            ->values();
+    }
+
+    /** @return Collection<array-key, mixed> */
+    private function getStoredFilePaths(): Collection
+    {
+        $parent = $this->getParent();
+
+        if (! $parent instanceof Json && ! $parent instanceof Template) {
+            return Collection::wrap($this->toValue(withDefault: false));
+        }
+
+        // Rows can be reordered, so match the same column across the stored rows.
+        $column = $this->getColumn();
+
+        while ($parent instanceof Json) {
+            if (! $parent->isObjectMode()) {
+                $column = "*.$column";
+            }
+
+            $outer = $parent->getParent();
+
+            if (! $outer instanceof Json && ! $outer instanceof Template) {
+                break;
+            }
+
+            $column = "{$parent->getColumn()}.$column";
+            $parent = $outer;
+        }
+
+        $values = $parent->toValue(withDefault: false);
+
+        if ($parent instanceof Template && array_is_list(Collection::wrap($values)->all())) {
+            $column = "*.$column";
+        }
+
+        return Collection::wrap(data_get($values, $column))->flatten(1);
     }
 
     public function isAllowedExtension(string $extension): bool
