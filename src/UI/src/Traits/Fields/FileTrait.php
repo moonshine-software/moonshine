@@ -9,6 +9,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use MoonShine\Contracts\Core\DependencyInjection\FileExtensionsConfiguratorContract;
 use MoonShine\Contracts\UI\ComponentAttributesBagContract;
+use MoonShine\Contracts\UI\RelationFieldContract;
 use MoonShine\Support\Components\MoonShineComponentAttributeBag;
 use MoonShine\Support\DTOs\FileItemExtra;
 use MoonShine\Support\Stringify;
@@ -336,37 +337,33 @@ trait FileTrait
     /** @return Collection<array-key, mixed> */
     private function getStoredFilePaths(): Collection
     {
-        $parent = $this->getParent();
-
-        if (! $parent instanceof Json && ! $parent instanceof Template) {
-            return Collection::wrap($this->toValue(withDefault: false));
-        }
+        $field = $this;
+        $path = '';
 
         // Rows can be reordered, so match the same column across the stored rows.
-        $column = $this->getColumn();
+        while (($parent = $field->getParent()) instanceof Json
+            || $parent instanceof Template
+            || $parent instanceof RelationFieldContract
+        ) {
+            $multiple = match (true) {
+                $parent instanceof Json => ! $parent->isObjectMode(),
+                $parent instanceof RelationFieldContract => ! $parent->isToOne(),
+                default => \array_is_list(Collection::wrap($parent->toValue(withDefault: false))->all()),
+            };
 
-        while ($parent instanceof Json) {
-            if (! $parent->isObjectMode()) {
-                $column = "*.$column";
+            $path = $field->getColumn() . ($path === '' ? '' : ".$path");
+            if ($multiple) {
+                $path = "*.$path";
             }
 
-            $outer = $parent->getParent();
-
-            if (! $outer instanceof Json && ! $outer instanceof Template) {
-                break;
-            }
-
-            $column = "{$parent->getColumn()}.$column";
-            $parent = $outer;
+            $field = $parent;
         }
 
-        $values = $parent->toValue(withDefault: false);
+        $values = $field->toValue(withDefault: false);
 
-        if ($parent instanceof Template && array_is_list(Collection::wrap($values)->all())) {
-            $column = "*.$column";
-        }
-
-        return Collection::wrap(data_get($values, $column))->flatten(1);
+        return $path === ''
+            ? Collection::wrap($values)
+            : Collection::wrap(data_get($values, $path))->flatten(1);
     }
 
     public function isAllowedExtension(string $extension): bool
@@ -441,6 +438,11 @@ trait FileTrait
         $values = Collection::wrap(
             $this->toValue(withDefault: false),
         );
+
+        if ($values->isNotEmpty() && $this->hasParent()) {
+            $stored = $this->getStoredFilePaths();
+            $values = $values->filter(static fn (?string $path): bool => $stored->containsStrict($path));
+        }
 
         $values->diff($this->getRemainingValues())->each(
             function (?string $file) use ($newValue): void {
