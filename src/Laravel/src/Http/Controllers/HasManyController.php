@@ -184,7 +184,16 @@ final class HasManyController extends MoonShineController
         $value = $field->getComponent();
 
         if ($value instanceof TableBuilderContract && $request->filled('_key')) {
-            return (string) $this->responseWithTable($value, $field->getResource());
+            $resource = $field->getResourceOrFail();
+
+            // Keep the relationship and its filters, independent of the current page.
+            $query = clone $resource->newQuery();
+
+            if (! $query->offset(0)->whereKey($request->string('_key')->value())->exists()) {
+                return '';
+            }
+
+            return (string) $this->responseWithTable($value, $resource);
         }
 
         return (string) $value;
