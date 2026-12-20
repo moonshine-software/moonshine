@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
+use MoonShine\Laravel\Models\MoonshineUser;
 use MoonShine\Laravel\Http\Controllers\CrudController;
 use MoonShine\Laravel\Http\Requests\Resources\UpdateFormRequest;
 use MoonShine\Tests\Fixtures\Models\Item;
@@ -19,6 +21,29 @@ class UpdateMissingItemResource extends TestResource
     {
         return $builder->where('name', '!=', 'Hidden');
     }
+}
+
+class UpdateMissingScopedItem extends Item
+{
+    protected $table = 'items';
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope('visible', static fn (Builder $query) => $query->where('name', '!=', 'Hidden'));
+    }
+}
+
+class UpdateMissingItemPolicy
+{
+    public function update(MoonshineUser $user, Item $item): bool
+    {
+        return $item->name !== 'Protected';
+    }
+}
+
+class UpdateMissingPolicyResource extends TestResource
+{
+    protected bool $withPolicy = true;
 }
 
 beforeEach(function (): void {
@@ -59,4 +84,67 @@ it('still updates a reachable item', function (): void {
 
     expect(Item::query()->count())->toBe($count)
         ->and($this->visible->refresh()->name)->toBe('Updated');
+});
+
+it('returns 404 for an unreachable item in a json request', function (int $id): void {
+    $count = Item::query()->count();
+
+    asAdmin()
+        ->putJson($this->resource->getRoute('crud.update', $id), ['name' => 'Created'])
+        ->assertNotFound();
+
+    expect(Item::query()->count())->toBe($count);
+})->with('unreachable items');
+
+it('returns 404 for an unreachable item in a precognitive request', function (int $id): void {
+    $count = Item::query()->count();
+
+    asAdmin()
+        ->withHeaders(['Precognition' => 'true'])
+        ->putJson($this->resource->getRoute('crud.update', $id), ['name' => 'Created'])
+        ->assertNotFound();
+
+    expect(Item::query()->count())->toBe($count);
+})->with('unreachable items');
+
+it('returns 404 for an item hidden by a global scope', function (): void {
+    $resource = app(TestResource::class)
+        ->setTestModel(UpdateMissingScopedItem::class)
+        ->setTestFields([Text::make('Name', 'name')]);
+    $this->moonshineCore->resources([$resource]);
+    $count = Item::query()->count();
+
+    asAdmin()
+        ->put($resource->getRoute('crud.update', $this->hidden->getKey()), ['name' => 'Created'])
+        ->assertNotFound();
+
+    expect(Item::query()->count())->toBe($count)
+        ->and($this->hidden->refresh()->name)->toBe('Hidden');
+});
+
+it('passes the found item to the update policy', function (): void {
+    Gate::policy(Item::class, UpdateMissingItemPolicy::class);
+    $resource = app(UpdateMissingPolicyResource::class)
+        ->setTestModel(Item::class)
+        ->setTestFields([Text::make('Name', 'name')]);
+    $this->moonshineCore->resources([$resource]);
+    $protected = createItem(countComments: 0);
+    $protected->update(['name' => 'Protected']);
+    $count = Item::query()->count();
+
+    asAdmin()
+        ->put($resource->getRoute('crud.update', Item::query()->max('id') + 100), ['name' => 'Created'])
+        ->assertNotFound();
+
+    asAdmin()
+        ->put($resource->getRoute('crud.update', $protected->getKey()), ['name' => 'Changed'])
+        ->assertForbidden();
+
+    asAdmin()
+        ->put($resource->getRoute('crud.update', $this->visible->getKey()), ['name' => 'Allowed'])
+        ->assertRedirect();
+
+    expect(Item::query()->count())->toBe($count)
+        ->and($protected->refresh()->name)->toBe('Protected')
+        ->and($this->visible->refresh()->name)->toBe('Allowed');
 });
