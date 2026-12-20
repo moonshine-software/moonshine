@@ -28,6 +28,9 @@ final class UpdateFormRequest extends MoonShineFormRequest
             return false;
         }
 
+        // A missing or hidden item must not fall back to a new instance that the save would create
+        $resource->getItemOrFail();
+
         if (! $resource->hasAction(Action::UPDATE)) {
             return false;
         }
