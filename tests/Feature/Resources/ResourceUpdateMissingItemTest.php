@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
-use MoonShine\Laravel\Models\MoonshineUser;
 use MoonShine\Laravel\Http\Controllers\CrudController;
 use MoonShine\Laravel\Http\Requests\Resources\UpdateFormRequest;
+use MoonShine\Laravel\Models\MoonshineUser;
 use MoonShine\Tests\Fixtures\Models\Item;
 use MoonShine\Tests\Fixtures\Resources\TestResource;
 use MoonShine\UI\Fields\Text;
