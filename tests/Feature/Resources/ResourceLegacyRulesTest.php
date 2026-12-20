@@ -77,3 +77,45 @@ it('reads validation rules from the form page', function (): void {
     expect($resource->getFormPage()->getRules())
         ->toBe(['name' => ['required', 'string', 'max:10']]);
 });
+
+it('refuses a precognitive request when the resource still declares rules()', function (): void {
+    $resource = legacyRulesResource();
+
+    $this->withoutExceptionHandling();
+
+    expect(fn () => asAdmin()
+        ->withHeaders(['Precognition' => 'true'])
+        ->putJson($resource->getRoute('crud.update', $this->item->getKey()), ['name' => 'Too long']))
+        ->toThrow(CrudResourceException::class);
+});
+
+it('returns a server error instead of saving when exceptions are handled', function (): void {
+    $resource = legacyRulesResource();
+    $count = Item::query()->count();
+
+    asAdmin()
+        ->post($resource->getRoute('crud.store'), ['name' => 'Too long'])
+        ->assertServerError();
+
+    expect(Item::query()->count())->toBe($count);
+});
+
+it('validates and saves with rules declared on the form page', function (): void {
+    $resource = TestResourceBuilder::new(Item::class)
+        ->setTestFields([Text::make('Name', 'name')])
+        ->setTestPages([TestIndexPage::class, TestValidationFormPage::class, DetailPage::class]);
+    $count = Item::query()->count();
+
+    asAdmin()
+        ->post($resource->getRoute('crud.store'), ['name' => 'Too long name'])
+        ->assertSessionHasErrors(['name'], errorBag: $resource->getUriKey());
+
+    expect(Item::query()->count())->toBe($count);
+
+    asAdmin()
+        ->put($resource->getRoute('crud.update', $this->item->getKey()), ['name' => 'Valid'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect();
+
+    expect($this->item->refresh()->name)->toBe('Valid');
+});
