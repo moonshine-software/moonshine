@@ -178,13 +178,15 @@ final class MoonShineServiceProvider extends ServiceProvider
         $this->app->singleton(MenuManagerContract::class, MenuManager::class);
         $this->app->singleton(AssetManagerContract::class, AssetManager::class);
         $this->app->singleton(AssetResolverContract::class, AssetResolver::class);
-        $this->app->{app()->runningUnitTests() ? 'bind' : 'singleton'}(ConfiguratorContract::class, MoonShineConfigurator::class);
+        $this->app->singleton(ConfiguratorContract::class, MoonShineConfigurator::class);
         $this->app->singleton(AppliesRegisterContract::class, AppliesRegister::class);
         $this->app->singleton(MenuAutoloaderContract::class, MenuAutoloader::class);
         $this->app->singleton(CacheAttributesContract::class, CacheAttributes::class);
         $this->app->singleton(
             MoonShineNotificationContract::class,
-            moonshineConfig()->isUseDatabaseNotifications() ? MoonShineNotification::class : MemoryNotification::class
+            static fn (Application $app): MoonShineNotificationContract => $app->make(
+                moonshineConfig()->isUseDatabaseNotifications() ? MoonShineNotification::class : MemoryNotification::class
+            )
         );
         $this->app->singleton(OptimizerCollectionContract::class, fn (): OptimizerCollection => new OptimizerCollection(
             cachePath: $this->app->basePath('bootstrap/cache/moonshine.php'),
