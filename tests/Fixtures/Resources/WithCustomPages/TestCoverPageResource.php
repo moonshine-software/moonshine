@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MoonShine\Tests\Fixtures\Resources\WithCustomPages;
 
-use MoonShine\Contracts\Core\TypeCasts\DataWrapperContract;
 use MoonShine\Laravel\Fields\Relationships\BelongsTo;
 use MoonShine\Tests\Fixtures\Models\Cover;
 use MoonShine\Tests\Fixtures\Pages\CoverResource\CoverPageDetail;
@@ -49,10 +48,5 @@ class TestCoverPageResource extends AbstractTestingResource
     protected function formFields(): iterable
     {
         return $this->indexFields();
-    }
-
-    protected function rules(DataWrapperContract $item): array
-    {
-        return [];
     }
 }

@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace MoonShine\Tests\Fixtures\Resources;
 
-use MoonShine\Contracts\Core\TypeCasts\DataWrapperContract;
-
 class TestResource extends AbstractTestingResource
 {
-    private array $testRules = [];
-
     private array $testFields = [];
 
     private array $testIndexFields = [];
@@ -54,13 +50,6 @@ class TestResource extends AbstractTestingResource
     public function setTestModel(string $model): static
     {
         $this->model = $model;
-
-        return $this;
-    }
-
-    public function setTestRules(array $testRules): static
-    {
-        $this->testRules = $testRules;
 
         return $this;
     }
@@ -119,11 +108,6 @@ class TestResource extends AbstractTestingResource
         $this->testUriKey = $value;
 
         return $this;
-    }
-
-    protected function rules(DataWrapperContract $item): array
-    {
-        return $this->testRules;
     }
 
     protected function formFields(): iterable

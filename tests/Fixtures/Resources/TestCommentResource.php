@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MoonShine\Tests\Fixtures\Resources;
 
-use MoonShine\Contracts\Core\TypeCasts\DataWrapperContract;
 use MoonShine\Tests\Fixtures\Models\Comment;
 use MoonShine\UI\Fields\ID;
 use MoonShine\UI\Fields\Number;
@@ -35,12 +34,5 @@ class TestCommentResource extends AbstractTestingResource
     protected function detailFields(): iterable
     {
         return $this->indexFields();
-    }
-
-    protected function rules(DataWrapperContract $item): array
-    {
-        return  [
-            'content' => 'required',
-        ];
     }
 }

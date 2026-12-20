@@ -7,6 +7,7 @@ namespace MoonShine\Crud\Concerns\Page;
 use Illuminate\Contracts\Validation\Rule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use MoonShine\Contracts\Core\TypeCasts\DataWrapperContract;
+use MoonShine\Crud\Exceptions\CrudResourceException;
 use Stringable;
 
 /**
@@ -35,9 +36,15 @@ trait HasFormValidation
      */
     public function getRules(): array
     {
+        $resource = $this->getResourceOrFail();
+
+        if (method_exists($resource, 'rules')) {
+            throw CrudResourceException::rulesDefinedOnResource($resource::class);
+        }
+
         /** @var DataWrapperContract<T> $item */
-        $item = $this->getResourceOrFail()->getCaster()->cast(
-            $this->getResourceOrFail()->getItemOrInstance()
+        $item = $resource->getCaster()->cast(
+            $resource->getItemOrInstance()
         );
 
         return $this->rules($item);

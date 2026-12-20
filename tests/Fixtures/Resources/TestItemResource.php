@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MoonShine\Tests\Fixtures\Resources;
 
 use MoonShine\Contracts\Core\DependencyInjection\CrudRequestContract;
-use MoonShine\Contracts\Core\TypeCasts\DataWrapperContract;
 use MoonShine\Crud\JsonResponse;
 use MoonShine\Laravel\Fields\Relationships\BelongsTo;
 use MoonShine\Laravel\Fields\Relationships\HasMany;
@@ -107,11 +106,6 @@ class TestItemResource extends AbstractTestingResource
     protected function importFields(): iterable
     {
         return $this->exportFields();
-    }
-
-    protected function rules(DataWrapperContract $item): array
-    {
-        return [];
     }
 
     #[AsyncMethod]

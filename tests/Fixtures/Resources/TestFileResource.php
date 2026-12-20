@@ -2,7 +2,6 @@
 
 namespace MoonShine\Tests\Fixtures\Resources;
 
-use MoonShine\Contracts\Core\TypeCasts\DataWrapperContract;
 use MoonShine\Laravel\Fields\Relationships\BelongsTo;
 use MoonShine\Tests\Fixtures\Models\FileModel;
 use MoonShine\UI\Fields\File;
@@ -31,10 +30,5 @@ class TestFileResource extends AbstractTestingResource
     protected function detailFields(): iterable
     {
         return $this->indexFields();
-    }
-
-    protected function rules(DataWrapperContract $item): array
-    {
-        return [];
     }
 }

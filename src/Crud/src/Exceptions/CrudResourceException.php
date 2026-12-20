@@ -25,4 +25,12 @@ final class CrudResourceException extends MoonShineException
     {
         return new self("Relation $relationName not found for current resource");
     }
+
+    public static function rulesDefinedOnResource(string $resource): self
+    {
+        return new self(
+            "$resource::rules() is not used: validation rules are read from the form page. "
+            . 'Move them to rules(DataWrapperContract $item) of the resource\'s FormPage.'
+        );
+    }
 }
