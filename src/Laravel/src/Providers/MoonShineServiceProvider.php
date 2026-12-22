@@ -184,8 +184,10 @@ final class MoonShineServiceProvider extends ServiceProvider
         $this->app->singleton(CacheAttributesContract::class, CacheAttributes::class);
         $this->app->singleton(
             MoonShineNotificationContract::class,
+            // Chosen on first resolution from the container that resolves it, so configuration applied
+            // after provider registration (another provider's register()/boot()) selects the backend
             static fn (Application $app): MoonShineNotificationContract => $app->make(
-                moonshineConfig()->isUseDatabaseNotifications() ? MoonShineNotification::class : MemoryNotification::class
+                $app->make(ConfiguratorContract::class)->isUseDatabaseNotifications() ? MoonShineNotification::class : MemoryNotification::class
             )
         );
         $this->app->singleton(OptimizerCollectionContract::class, fn (): OptimizerCollection => new OptimizerCollection(
