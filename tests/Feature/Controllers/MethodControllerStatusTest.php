@@ -37,6 +37,18 @@ class MethodStatusResource extends TestItemResource
     }
 
     #[AsyncMethod]
+    public function tooManyRequestsWithContentType(): never
+    {
+        abort(429, 'Slow down', ['Retry-After' => '30', 'Content-Type' => 'text/plain']);
+    }
+
+    #[AsyncMethod]
+    public function conflictResponse(): never
+    {
+        abort(response()->json(['message' => 'Already paid'], 409, ['X-Order' => '42']));
+    }
+
+    #[AsyncMethod]
     public function deniedByGate(): void
     {
         Gate::authorize('method-status-denied');
@@ -107,6 +119,21 @@ it('keeps the headers of an http exception', function (): void {
         ->assertStatus(429)
         ->assertHeader('Retry-After', '30')
         ->assertJson(['message' => 'Slow down', 'messageType' => 'error']);
+});
+
+it('keeps its own json representation when the exception carries a content type', function (): void {
+    callAsyncMethod('tooManyRequestsWithContentType')
+        ->assertStatus(429)
+        ->assertHeader('Retry-After', '30')
+        ->assertHeader('Content-Type', 'application/json')
+        ->assertJson(['message' => 'Slow down', 'messageType' => 'error']);
+});
+
+it('returns an explicit laravel response as is', function (): void {
+    callAsyncMethod('conflictResponse')
+        ->assertStatus(409)
+        ->assertHeader('X-Order', '42')
+        ->assertExactJson(['message' => 'Already paid']);
 });
 
 it('returns 403 for a failed authorization', function (): void {

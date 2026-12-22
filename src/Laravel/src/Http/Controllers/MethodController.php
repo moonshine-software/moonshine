@@ -7,6 +7,7 @@ namespace MoonShine\Laravel\Http\Controllers;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Leeto\FastAttributes\Attributes;
@@ -24,6 +25,15 @@ use Throwable;
 
 final class MethodController extends MoonShineController
 {
+    private const array REPRESENTATION_HEADERS = [
+        'content-type',
+        'content-length',
+        'content-encoding',
+        'content-language',
+        'content-location',
+        'content-range',
+    ];
+
     /**
      * @throws Throwable
      */
@@ -84,6 +94,11 @@ final class MethodController extends MoonShineController
             return response($result);
         }
 
+        // abort($response) and similar: the response was built on purpose, return it as Laravel's handler would
+        if ($result instanceof HttpResponseException) {
+            return $result->getResponse();
+        }
+
         if ($result instanceof Throwable) {
             $status = $this->exceptionStatus($result);
 
@@ -94,7 +109,12 @@ final class MethodController extends MoonShineController
             );
 
             if ($result instanceof HttpExceptionInterface) {
-                $response->headers->add($result->getHeaders());
+                // Status-specific headers (Retry-After, WWW-Authenticate…) stay; the JSON body owns its representation headers
+                $response->headers->add(array_filter(
+                    $result->getHeaders(),
+                    static fn (string $name): bool => ! \in_array(strtolower($name), self::REPRESENTATION_HEADERS, true),
+                    ARRAY_FILTER_USE_KEY,
+                ));
             }
 
             return $response;
