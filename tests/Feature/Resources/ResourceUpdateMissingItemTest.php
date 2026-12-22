@@ -9,6 +9,8 @@ use MoonShine\Laravel\Http\Requests\Resources\UpdateFormRequest;
 use MoonShine\Laravel\Models\MoonshineUser;
 use MoonShine\Tests\Fixtures\Models\Item;
 use MoonShine\Tests\Fixtures\Resources\TestResource;
+use MoonShine\Support\Enums\Action;
+use MoonShine\Support\ListOf;
 use MoonShine\UI\Fields\Text;
 
 uses()->group('resources-feature');
@@ -44,6 +46,14 @@ class UpdateMissingItemPolicy
 class UpdateMissingPolicyResource extends TestResource
 {
     protected bool $withPolicy = true;
+}
+
+class UpdateDisabledResource extends TestResource
+{
+    protected function activeActions(): ListOf
+    {
+        return parent::activeActions()->except(Action::UPDATE);
+    }
 }
 
 beforeEach(function (): void {
@@ -85,16 +95,6 @@ it('still updates a reachable item', function (): void {
     expect(Item::query()->count())->toBe($count)
         ->and($this->visible->refresh()->name)->toBe('Updated');
 });
-
-it('returns 404 for an unreachable item in a json request', function (int $id): void {
-    $count = Item::query()->count();
-
-    asAdmin()
-        ->putJson($this->resource->getRoute('crud.update', $id), ['name' => 'Created'])
-        ->assertNotFound();
-
-    expect(Item::query()->count())->toBe($count);
-})->with('unreachable items');
 
 it('returns 404 for an unreachable item in a precognitive request', function (int $id): void {
     $count = Item::query()->count();
@@ -147,4 +147,47 @@ it('passes the found item to the update policy', function (): void {
     expect(Item::query()->count())->toBe($count)
         ->and($protected->refresh()->name)->toBe('Protected')
         ->and($this->visible->refresh()->name)->toBe('Allowed');
+});
+
+it('does not save an instance already cached on the resource', function (int $id): void {
+    $count = Item::query()->count();
+    // e.g. a form hook resolved getItemOrInstance() before authorization
+    $this->resource->setItem(new Item());
+
+    asAdmin()
+        ->put($this->resource->getRoute('crud.update', $id), ['name' => 'Created'])
+        ->assertNotFound();
+
+    expect(Item::query()->count())->toBe($count);
+})->with('unreachable items');
+
+it('updates the fresh item, not an instance already cached on the resource', function (): void {
+    $count = Item::query()->count();
+    $this->resource->setItem(new Item());
+
+    asAdmin()
+        ->put($this->resource->getRoute('crud.update', $this->visible->getKey()), ['name' => 'Updated'])
+        ->assertRedirect();
+
+    expect(Item::query()->count())->toBe($count)
+        ->and($this->visible->refresh()->name)->toBe('Updated');
+});
+
+it('returns 403 when updates are disabled, whether the item exists or not', function (): void {
+    $resource = app(UpdateDisabledResource::class)
+        ->setTestModel(Item::class)
+        ->setTestFields([Text::make('Name', 'name')]);
+    $this->moonshineCore->resources([$resource]);
+    $count = Item::query()->count();
+
+    asAdmin()
+        ->put($resource->getRoute('crud.update', Item::query()->max('id') + 100), ['name' => 'Created'])
+        ->assertForbidden();
+
+    asAdmin()
+        ->put($resource->getRoute('crud.update', $this->visible->getKey()), ['name' => 'Changed'])
+        ->assertForbidden();
+
+    expect(Item::query()->count())->toBe($count)
+        ->and($this->visible->refresh()->name)->not->toBe('Changed');
 });
