@@ -28,9 +28,15 @@ final class UpdateFormRequest extends MoonShineFormRequest
             return false;
         }
 
+        // Updates disabled: 403 whether the item exists or not
         if (! $resource->hasAction(Action::UPDATE)) {
             return false;
         }
+
+        // A fresh scoped lookup, never a cached instance (a form hook may have cached a new one in
+        // prepareForValidation): a missing or hidden item is 404, and the found item is reused by the
+        // policy, the validation and the save
+        $resource->setItem($resource->findItem(orFail: true)->getOriginal());
 
         return $resource->can(Ability::UPDATE);
     }
