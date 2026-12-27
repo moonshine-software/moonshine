@@ -242,6 +242,14 @@
     transition-duration: var(--default-transition-duration);
     transition-timing-function: var(--default-transition-timing-function);
   }
+
+  /* Touch screens have no hover: iOS spends the first tap on revealing the button, and the dropdown does not open */
+  @media (hover: none) {
+    &.has-items:not(.disabled) .clear-button {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
 }
 
 .disabled .ts-control {
