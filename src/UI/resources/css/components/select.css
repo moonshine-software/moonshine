@@ -227,12 +227,8 @@
 /* Clear button plugin */
 
 .plugin-clear_button {
-  .selected-empty-value .clear-button {
+  &.ts-wrapper.selected-empty-value .ts-control .clear-button {
     display: none;
-
-    @variant hover {
-      display: none;
-    }
   }
 
   .clear-button {
