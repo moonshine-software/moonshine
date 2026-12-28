@@ -366,47 +366,63 @@ class BelongsToMany extends ModelRelationField implements
         /** @var Collection<array-key, Model> $values */
         $values = $this->memoizeValues ?? ($this->isAsyncSearch() ? Collection::wrap($this->toValue()) : $this->resolveValuesQuery()->get());
 
-        $hasModelValues = ! $values->isEmpty() && $this->isValueWithModels();
-        $selected = $hasModelValues && $this->isDeduplicate()
-            ? Collection::wrap($this->toValue())
-            : Collection::make();
+        if ($values->isEmpty() || ! $this->isValueWithModels()) {
+            return $values->map(fn (Model $value): Model => $value->setRelations([
+                $this->getPivotAs() => [],
+            ]));
+        }
 
-        $selectedByKey = [];
+        if (! $this->isDeduplicate()) {
+            return $values;
+        }
 
-        foreach ($selected as $item) {
-            if (! $item instanceof Model) {
+        $selected = Collection::wrap($this->toValue());
+        $selectedByKey = $this->indexSelectedModels($selected);
+
+        return $values->map(function (Model $value) use ($selected, $selectedByKey): Model {
+            $key = $value->getKey();
+            $lookupKey = $this->getModelLookupKey($key);
+
+            /** @var Model|null $checked */
+            $checked = $lookupKey !== null
+                ? ($selectedByKey[$lookupKey] ?? null)
+                : $selected->first(static fn (mixed $item): bool => $item instanceof Model && $item->getKey() === $key);
+
+            return $value->setRelations($checked?->getRelations() ?? $value->getRelations());
+        });
+    }
+
+    /**
+     * @param Collection<array-key, mixed> $selected
+     * @return array<string, Model>
+     */
+    private function indexSelectedModels(Collection $selected): array
+    {
+        $index = [];
+
+        foreach ($selected as $model) {
+            if (! $model instanceof Model) {
                 continue;
             }
 
-            $key = $item->getKey();
+            $key = $this->getModelLookupKey($model->getKey());
 
-            if (\is_int($key) || \is_string($key)) {
-                $selectedByKey[(\is_int($key) ? 'int:' : 'string:') . $key] ??= $item;
+            if ($key !== null) {
+                $index[$key] ??= $model;
             }
         }
 
-        return $values->map(function ($value) use ($hasModelValues, $selected, $selectedByKey) {
-            if (! $hasModelValues) {
-                return $value
-                    ->setRelations([
-                        $this->getPivotAs() => [],
-                    ]);
-            }
+        return $index;
+    }
 
-            if ($this->isDeduplicate() === false) {
-                return $value;
-            }
-
-            $key = $value->getKey();
-
-            /** @var Model|null $checked */
-            $checked = \is_int($key) || \is_string($key)
-                ? ($selectedByKey[(\is_int($key) ? 'int:' : 'string:') . $key] ?? null)
-                : $selected->first(static fn (mixed $item): bool => $item instanceof Model && $item->getKey() === $key);
-
-            return $value
-                ->setRelations($checked?->getRelations() ?? $value->getRelations());
-        });
+    private function getModelLookupKey(mixed $key): ?string
+    {
+        // PHP converts numeric string array keys to integers, but model keys must match strictly.
+        return match (true) {
+            \is_int($key) => "int:$key",
+            \is_string($key) => "string:$key",
+            default => null,
+        };
     }
 
     public function getComponent(): ComponentContract

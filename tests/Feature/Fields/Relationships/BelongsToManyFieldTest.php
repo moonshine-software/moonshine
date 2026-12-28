@@ -531,6 +531,21 @@ it('preserves the first selected model relations when resolving duplicate keys',
         ->and($values->find($other->getKey())->relationLoaded('pivot'))->toBeFalse();
 });
 
+it('does not copy pivot relations between string and integer keys with the same digits', function (): void {
+    $category = Category::factory()->create();
+    $this->item->categories()->attach($category->getKey(), ['pivot_1' => 'string key']);
+
+    $selected = $this->item->categories()->sole()->setKeyType('string');
+    $field = $this->field->setValue(new EloquentCollection([$selected]))
+        ->valuesQuery(static fn ($query) => $query->whereKey($category->getKey()));
+
+    $available = $field->getAvailableValues()->sole();
+
+    expect($available->getKey())->toBeInt()
+        ->and($selected->getKey())->toBe((string) $available->getKey())
+        ->and($available->relationLoaded('pivot'))->toBeFalse();
+});
+
 it('creates an empty template row only for an empty async relation table', function (bool $async): void {
     $field = $this->field->valuesQuery(static fn ($query) => $query->whereRaw('1 = 0'));
 
