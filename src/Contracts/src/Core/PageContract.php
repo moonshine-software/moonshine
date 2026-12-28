@@ -57,7 +57,7 @@ interface PageContract extends
     /**
      * @param  TResource|null  $resource
      */
-    public function simulateRoute(?PageContract $page = null, ?ResourceContract $resource = null): static;
+    public function simulateRoute(?self $page = null, ?ResourceContract $resource = null): static;
 
     public function getTitle(): string;
 

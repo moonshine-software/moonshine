@@ -19,9 +19,9 @@ interface FormElementContract extends
 {
     public function hasParent(): bool;
 
-    public function getParent(): ?FormElementContract;
+    public function getParent(): ?self;
 
-    public function setParent(FormElementContract $field): static;
+    public function setParent(self $field): static;
 
     public function formName(?string $formName = null): static;
 

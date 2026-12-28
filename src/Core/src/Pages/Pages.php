@@ -18,7 +18,7 @@ use MoonShine\Support\Enums\PageType;
  */
 final class Pages extends Collection implements PagesContract
 {
-    public function setResource(ResourceContract $resource): Pages
+    public function setResource(ResourceContract $resource): self
     {
         return $this->each(static fn (PageContract $page): PageContract => $page->setResource($resource));
     }

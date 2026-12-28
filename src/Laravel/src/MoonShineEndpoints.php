@@ -86,9 +86,7 @@ final readonly class MoonShineEndpoints extends AbstractEndpoints
             $targetResource = moonshine()->getResources()->first(
                 static fn (ResourceContract $resource): bool => $resource->getPages()->findByClass($page) instanceof PageContract
             );
-            $targetPage = $targetResource?->getPages()?->findByClass($page);
-
-            $targetPage ??= moonshine()->getPages()->findByClass($page);
+            $targetPage = $targetResource?->getPages()?->findByClass($page) ?? moonshine()->getPages()->findByClass($page);
         }
 
         if (! $targetPage instanceof PageContract) {

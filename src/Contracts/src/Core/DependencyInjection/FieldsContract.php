@@ -45,7 +45,7 @@ interface FieldsContract extends Enumerable, HasStructureContract
     /** @param Closure(ComponentContract): bool $except */
     public function exceptElements(Closure $except): static;
 
-    public function onlyFields(bool $withWrappers = false, bool $withApplyWrappers = false): FieldsContract;
+    public function onlyFields(bool $withWrappers = false, bool $withApplyWrappers = false): self;
 
     /**
      * @param  array<string, mixed>  $raw
@@ -61,7 +61,7 @@ interface FieldsContract extends Enumerable, HasStructureContract
         array $raw = [],
         ?DataWrapperContract $casted = null,
         int $index = 0,
-        ?FieldsContract $preparedFields = null
+        ?self $preparedFields = null
     ): static;
 
     /**
@@ -72,7 +72,7 @@ interface FieldsContract extends Enumerable, HasStructureContract
         array $raw = [],
         ?DataWrapperContract $casted = null,
         int $index = 0,
-        ?FieldsContract $preparedFields = null
+        ?self $preparedFields = null
     ): static;
 
     public function reactiveFields(): static;
