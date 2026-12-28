@@ -105,6 +105,21 @@ it('add object elements', function () {
         ->toHaveCount(4);
 });
 
+it('preserves arrayable objects and their order when modifying the list', function () {
+    $first = new Collection([1]);
+    $second = new Collection([2]);
+    $third = new Collection([3]);
+    $fourth = new Collection([4]);
+
+    $list = new ListOf(Collection::class, [$third]);
+
+    expect($list->add($fourth)->prepend($second, $first)->toArray())
+        ->toBe([$first, $second, $third, $fourth]);
+
+    expect($list->except($second)->only($first, $third)->toArray())
+        ->toBe([0 => $first, 2 => $third]);
+});
+
 it('ensure elements', function () {
     expect((new ListOf(SomeTypeSub2::class, [SomeEnum::ONE]))->toArray());
 })->expectException(UnexpectedValueException::class);

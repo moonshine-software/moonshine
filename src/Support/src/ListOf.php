@@ -7,7 +7,7 @@ namespace MoonShine\Support;
 use Illuminate\Support\Collection;
 
 /**
- * @template T
+ * @template T of object
  */
 final class ListOf
 {
@@ -32,12 +32,9 @@ final class ListOf
      */
     private function getItems(): array
     {
-        /** @var Collection<array-key, T> $collection */
-        $collection = new Collection($this->items);
-
-        return $collection
+        return new Collection($this->items)
             ->ensure($this->getType())
-            ->toArray();
+            ->all();
     }
 
     /**
@@ -63,13 +60,7 @@ final class ListOf
             }
         );
 
-        /**
-         * @var Collection<array-key, T> $collection
-         */
-        $collection = new Collection($this->items);
-        $this->items = $collection
-            ->filter($condition)
-            ->toArray();
+        $this->items = array_filter($this->items, $condition);
 
         return $this;
     }
@@ -89,40 +80,34 @@ final class ListOf
             }
         );
 
-        /** @var Collection<array-key, T> $collection */
-        $collection = new Collection($this->items);
-        $this->items = $collection
-            ->filter($condition)
-            ->toArray();
+        $this->items = array_filter($this->items, $condition);
 
         return $this;
     }
 
     /**
+     * @param  T  ...$data
+     *
      * @return ListOf<T>
      */
     public function add(object ...$data): self
     {
-        /** @var Collection<array-key, T> $collection */
-        $collection = new Collection($this->items);
-        $this->items = $collection
-            ->push(...$data)
-            ->toArray();
+        foreach ($data as $item) {
+            $this->items[] = $item;
+        }
 
         return $this;
     }
 
     /**
+     * @param  T  ...$data
+     *
      * @return ListOf<T>
      */
     public function prepend(object ...$data): self
     {
         foreach ($data as $item) {
-            /** @var Collection<array-key, T> $collection */
-            $collection = new Collection($this->items);
-            $this->items = $collection
-                ->prepend($item)
-                ->toArray();
+            array_unshift($this->items, $item);
         }
 
         return $this;
