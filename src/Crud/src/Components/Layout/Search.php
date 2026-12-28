@@ -163,8 +163,9 @@ final class Search extends MoonShineComponent
                     ->style('display: inline')
                     // Every submit of this form (Enter, the search button, the clear button) records whether a search is
                     // now applied, so a reset is submitted once: the clear click and the pending input debounce share it
+                    // Captured, because a form handler may stop the event before it reaches the window
                     ->customAttributes([
-                        '@submit.window' => 'if ($event.target === $refs.searchForm) hasRequestValue = $refs.searchInput.value !== ""',
+                        '@submit.window.capture' => 'if ($event.target === $refs.searchForm) hasRequestValue = $refs.searchInput.value !== ""',
                     ])
                     ->xData([
                         'searchValue' => $value,
