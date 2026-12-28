@@ -511,6 +511,26 @@ it('loads only selected models for async relation tables', function (bool $async
     }
 })->with(['async' => true, 'standard' => false]);
 
+it('preserves the first selected model relations when resolving duplicate keys', function (): void {
+    $category = Category::factory()->create();
+    $other = Category::factory()->create();
+
+    $this->item->categories()->attach($category->getKey(), ['pivot_1' => 'first']);
+
+    $selected = $this->item->categories()->sole();
+    $duplicate = clone $selected;
+    $duplicate->setRelation('pivot', clone $selected->pivot);
+    $duplicate->pivot->pivot_1 = 'second';
+
+    $field = $this->field->setValue(new EloquentCollection([$selected, $duplicate]))
+        ->valuesQuery(static fn ($query) => $query->whereKey([$category->getKey(), $other->getKey()]));
+
+    $values = $field->getAvailableValues();
+
+    expect($values->find($category->getKey())->pivot->pivot_1)->toBe('first')
+        ->and($values->find($other->getKey())->relationLoaded('pivot'))->toBeFalse();
+});
+
 it('creates an empty template row only for an empty async relation table', function (bool $async): void {
     $field = $this->field->valuesQuery(static fn ($query) => $query->whereRaw('1 = 0'));
 
