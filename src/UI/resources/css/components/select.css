@@ -227,12 +227,8 @@
 /* Clear button plugin */
 
 .plugin-clear_button {
-  .selected-empty-value .clear-button {
+  &.ts-wrapper.selected-empty-value .ts-control .clear-button {
     display: none;
-
-    @variant hover {
-      display: none;
-    }
   }
 
   .clear-button {
@@ -245,6 +241,14 @@
     transition-property: opacity;
     transition-duration: var(--default-transition-duration);
     transition-timing-function: var(--default-transition-timing-function);
+  }
+
+  /* Touch screens have no hover: iOS spends the first tap on revealing the button, and the dropdown does not open */
+  @media (hover: none) {
+    &.has-items:not(.disabled) .clear-button {
+      opacity: 1;
+      pointer-events: auto;
+    }
   }
 }
 

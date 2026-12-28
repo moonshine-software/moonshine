@@ -99,6 +99,14 @@ export default (asyncUrl = '', settings: UserSettings = {}, plugins: TPluginHash
         this.removeItemButton = !! this.$el.dataset.removeItemButton
         this.associatedWith = this.$el.dataset.associatedWith
 
+        // x-data is initialized before :id is bound, but TomSelect looks up the label by the id only once, on creation.
+        // Without the id the label stays linked to the hidden native select and opens it instead of the dropdown.
+        const boundId = this.$el.getAttribute(':id') ?? this.$el.getAttribute('x-bind:id')
+
+        if (! this.$el.id && boundId) {
+            this.$el.id = window.Alpine.evaluate(this.$el, boundId)
+        }
+
         const isInsideTippy = this.$el.closest('[data-tippy-root]') !== null
 
         if (this.associatedWith) {
