@@ -8,7 +8,7 @@ uses()->group('core');
 uses()->group('localization');
 
 beforeEach(function () {
-    config()->set('moonshine.locales', ['en', 'foo']);
+    moonshineConfig()->locales(['en', 'foo']);
 
     app('translator')->setLoaded([
         'moonshine' => [
@@ -33,7 +33,7 @@ it('checks the localization with the default key name', function () {
 });
 
 it('checks the localization with the custom key name', function () {
-    config()->set('moonshine.locale_key', 'qwerty');
+    moonshineConfig()->localeKey('qwerty');
 
     asAdmin()->get('/admin/foo')
         ->assertSee('Houston we have a problem page not found')
