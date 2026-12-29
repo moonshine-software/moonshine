@@ -38,6 +38,20 @@ beforeEach(function (): void {
     );
 });
 
+it('only removes files stored in the matching parent column', function (): void {
+    $disk = Storage::fake('public');
+    $disk->put('files/file1.pdf', 'first');
+    $disk->put('files/file2.pdf', 'second');
+
+    $parent = Json::make('Data')->fill([
+        ['files' => ['files/file1.pdf'], 'other' => 'files/file2.pdf'],
+    ]);
+    $this->fieldMultiple->setParent($parent)->removeExcludedFiles();
+
+    $disk->assertMissing('files/file1.pdf');
+    $disk->assertExists('files/file2.pdf');
+});
+
 it('storage methods', function (): void {
     expect($this->field)
         ->getDir()

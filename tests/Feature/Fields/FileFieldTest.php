@@ -14,6 +14,7 @@ use MoonShine\Tests\Fixtures\Resources\TestItemResource;
 use MoonShine\Tests\Fixtures\Resources\TestResource;
 use MoonShine\Tests\Fixtures\Resources\TestResourceBuilder;
 use MoonShine\UI\Fields\File;
+use MoonShine\UI\Fields\Text;
 
 uses()->group('fields');
 uses()->group('file-field');
@@ -157,6 +158,28 @@ it('after destroy disableDeleteFiles', function () {
         ->assertRedirect();
 
     Storage::disk('public')->assertExists('items/' . $file->hashName());
+});
+
+it('does not retain files when creating an item', function (): void {
+    $resource = fileResource()->setTestFields([Text::make('Name'), $this->field]);
+
+    asAdmin()->post($resource->getRoute('crud.store'), [
+        'name' => 'New item',
+        'hidden_file' => 'items/other.csv',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(Item::query()->where('name', 'New item')->sole()->file)->toBeNull();
+});
+
+it('ignores a retained file that does not belong to the item', function (): void {
+    $resource = fileResource();
+
+    asAdmin()->put(
+        $resource->getRoute('crud.update', $this->item->getKey()),
+        ['hidden_file' => 'items/other.csv']
+    )->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($this->item->refresh()->file)->toBeNull();
 });
 
 function fileResource(): TestResource

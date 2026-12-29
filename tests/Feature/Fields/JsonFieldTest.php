@@ -118,6 +118,30 @@ it('apply as base with file stay hidden', function () {
         ->and($savedData[1])->toMatchArray(['title' => 'Title 2', 'value' => 'Value 2', 'file' => $file->hashName()]);
 });
 
+it('retains only stored files from the same nested JSON column', function (): void {
+    $this->item->data = [
+        ['attachments' => [['file' => 'kept.csv', 'other' => 'other.csv']]],
+    ];
+    $this->item->save();
+
+    $resource = addFieldsToTestResource(
+        Json::make('Data')->fields([
+            Json::make('Attachments')->fields([Text::make('Title'), File::make('File')]),
+        ])
+    );
+
+    asAdmin()->put($resource->getRoute('crud.update', $this->item->getKey()), [
+        'data' => [
+            ['attachments' => [
+                ['title' => 'A', 'hidden_file' => 'kept.csv'],
+                ['title' => 'B', 'hidden_file' => 'other.csv'],
+            ]],
+        ],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(data_get($this->item->refresh()->data, '0.attachments.*.file'))->toBe(['kept.csv', null]);
+});
+
 it('apply as base', function () {
     $resource = addFieldsToTestResource(
         Json::make('Data')->fields([
