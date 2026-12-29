@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace MoonShine\Laravel\Http\Controllers;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Leeto\FastAttributes\Attributes;
@@ -17,10 +20,20 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 final class MethodController extends MoonShineController
 {
+    private const array REPRESENTATION_HEADERS = [
+        'content-type',
+        'content-length',
+        'content-encoding',
+        'content-language',
+        'content-location',
+        'content-range',
+    ];
+
     /**
      * @throws Throwable
      */
@@ -81,11 +94,49 @@ final class MethodController extends MoonShineController
             return response($result);
         }
 
+        // abort($response) and similar: the response was built on purpose, return it as Laravel's handler would
+        if ($result instanceof HttpResponseException) {
+            return $result->getResponse();
+        }
+
+        if ($result instanceof Throwable) {
+            $status = $this->exceptionStatus($result);
+
+            $response = $this->json(
+                message: $result->getMessage() !== '' ? $result->getMessage() : (Response::$statusTexts[$status] ?? ''),
+                messageType: ToastType::ERROR,
+                status: $status,
+            );
+
+            if ($result instanceof HttpExceptionInterface) {
+                // Status-specific headers (Retry-After, WWW-Authenticate…) stay; the JSON body owns its representation headers
+                $response->headers->add(array_filter(
+                    $result->getHeaders(),
+                    static fn (string $name): bool => ! \in_array(strtolower($name), self::REPRESENTATION_HEADERS, true),
+                    ARRAY_FILTER_USE_KEY,
+                ));
+            }
+
+            return $response;
+        }
+
         return $this->json(
-            message: $result instanceof Throwable ? $result->getMessage() : $toast['message'],
+            message: $toast['message'],
             redirect: $result instanceof RedirectResponse ? $result->getTargetUrl() : null,
-            messageType: $result instanceof Throwable ? ToastType::ERROR : ToastType::from($toast['type']),
-            status: $result instanceof Throwable ? Response::HTTP_INTERNAL_SERVER_ERROR : Response::HTTP_OK,
+            messageType: ToastType::from($toast['type']),
         );
+    }
+
+    /**
+     * Keeps the status that Laravel would give these exceptions outside an async method.
+     */
+    private function exceptionStatus(Throwable $e): int
+    {
+        return match (true) {
+            $e instanceof HttpExceptionInterface => $e->getStatusCode(),
+            $e instanceof AuthorizationException => $e->status() ?? Response::HTTP_FORBIDDEN,
+            $e instanceof ModelNotFoundException => Response::HTTP_NOT_FOUND,
+            default => Response::HTTP_INTERNAL_SERVER_ERROR,
+        };
     }
 }
