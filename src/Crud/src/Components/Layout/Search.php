@@ -87,7 +87,6 @@ final class Search extends MoonShineComponent
 
     protected function getInput(): Text
     {
-        $value = $this->getCore()->getRequest()->getScalar($this->key, '');
         $input = Text::make($this->placeholder, $this->key)
             ->setAttribute('type', 'search')
             ->xModel('searchValue')
@@ -98,7 +97,7 @@ final class Search extends MoonShineComponent
                 'x-ref' => 'searchInput',
                 '@keyup.ctrl.k.window' => '$refs.searchInput.focus()',
                 '@keyup.ctrl.period.window' => '$refs.searchInput.focus()',
-                '@input.debounce.300ms' => $value ? '$refs.searchInput.value == "" ? $refs.searchForm.submit(): ""' : '',
+                '@input.debounce.300ms' => 'if (hasRequestValue && $refs.searchInput.value === "") $refs.searchForm.requestSubmit()',
             ]);
 
         if (! \is_null($this->modifyInput)) {
@@ -132,7 +131,7 @@ final class Search extends MoonShineComponent
 
                     ActionButton::make('')
                         ->rawMode()
-                        ->onClick(fn (): string => 'searchValue = ""; $refs.searchInput.value = ""')
+                        ->onClick(fn (): string => 'searchValue = ""; $refs.searchInput.value = ""; if (hasRequestValue) $refs.searchForm.requestSubmit()')
                         ->class('search-form-clear')
                         ->xShow('searchValue', '!=', '')
                         ->customAttributes([
@@ -162,6 +161,12 @@ final class Search extends MoonShineComponent
                         ]),
                 ])
                     ->style('display: inline')
+                    // Every submit of this form (Enter, the search button, the clear button) records whether a search is
+                    // now applied, so a reset is submitted once: the clear click and the pending input debounce share it
+                    // Captured, because a form handler may stop the event before it reaches the window
+                    ->customAttributes([
+                        '@submit.window.capture' => 'if ($event.target === $refs.searchForm) hasRequestValue = $refs.searchInput.value !== ""',
+                    ])
                     ->xData([
                         'searchValue' => $value,
                         'hasRequestValue' => $value !== '',
