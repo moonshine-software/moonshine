@@ -412,3 +412,39 @@ describe('select field with images', function () {
         expect($result['values'][0]['properties']['image'])->toBeNull();
     });
 });
+
+describe('select settings', function () {
+    it('lets new options be created', function (): void {
+        expect($this->field->selectCreatable()->toArray()['settings'])
+            ->toMatchArray(['create' => true, 'persist' => true, 'createOnBlur' => false])
+            ->not->toHaveKey('createFilter');
+    });
+
+    it('keeps every option of selectCreatable next to other settings', function (): void {
+        $settings = $this->fieldMultiple
+            ->selectCreatable('/^\d+$/i', persist: false, createOnBlur: true, duplicates: true, addPrecedence: true)
+            ->selectMaxItems(3)
+            ->toArray()['settings'];
+
+        expect($settings)->toMatchArray([
+            'create' => true,
+            'createFilter' => ['pattern' => '^\d+$', 'modifiers' => 'i'],
+            'persist' => false,
+            'createOnBlur' => true,
+            'addPrecedence' => true,
+            'duplicates' => true,
+            'hideSelected' => false,
+            'maxItems' => 3,
+        ]);
+    });
+
+    it('takes the creation settings as an array too', function (): void {
+        expect($this->field->settings(['create' => true, 'createOnBlur' => true])->toArray()['settings'])
+            ->toBe(['create' => true, 'createOnBlur' => true]);
+    });
+
+    it('does not turn the creation on by itself', function (): void {
+        expect($this->field->selectMaxItems(3)->toArray()['settings'])
+            ->toBe(['maxItems' => 3]);
+    });
+});
