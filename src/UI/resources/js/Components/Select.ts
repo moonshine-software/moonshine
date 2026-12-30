@@ -231,7 +231,8 @@ export default (asyncUrl = '', settings: UserSettings = {}, plugins: TPluginHash
             }
         }
 
-        if (! this.searchEnabled) {
+        // A new option has to be typed somewhere, searchable or not
+        if (! this.searchEnabled && ! settings.create) {
             commonSettings.controlInput = null
         }
 

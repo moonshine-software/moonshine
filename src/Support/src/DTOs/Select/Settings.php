@@ -34,6 +34,12 @@ final class Settings implements Arrayable
         'allowEmptyOption' => null,         // default: false
         'closeAfterSelect' => null,         // default: false
 
+        'create' => null,                   // default: false
+        'createFilter' => null,             // regexp that a new option must match
+        'createOnBlur' => null,             // default: false
+        'persist' => null,                  // default: true
+        'addPrecedence' => null,            // default: false
+
         'lockOptgroupOrder' => null,        // default: false
         'searchConjunction' => null,        // default: and
         'loadThrottle' => null,             // default: 300

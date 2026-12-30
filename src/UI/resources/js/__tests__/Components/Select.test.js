@@ -53,3 +53,17 @@ test.each([false, true])('form reset preserves option labels (multiple: %s)', as
   expect(component.selectInstance.control.textContent).toContain('Italy')
   expect(component.selectInstance.control.textContent).not.toContain('undefined')
 })
+
+test.each([
+  ['a creatable select without search has an input to type into', {create: true}, true],
+  ['a plain select without search has no input', {}, false],
+])('%s', (_, settings, typed) => {
+  document.body.innerHTML = `<select multiple><option value="it" selected>Italy</option></select>`
+
+  component = select('', settings)
+  component.$el = document.querySelector('select')
+  component.$nextTick = callback => callback()
+  component.init()
+
+  expect(component.selectInstance.control.querySelector('input') !== null).toBe(typed)
+})
